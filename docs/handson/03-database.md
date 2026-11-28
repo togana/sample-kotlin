@@ -271,6 +271,67 @@ mise run dev      # DB を起動してからアプリを起動
 - `depends` を書くと、先にそのタスクが実行されます。
 - `mise run` で実行したタスクには、`[env]` の環境変数が必ず設定されます。シェルで mise が有効になっていなくても動くので、タスク経由で実行するのが確実です。
 
+### 3-8. アプリを止めたら DB も止める
+
+`mise run dev` は DB を起動してくれますが、アプリを `Ctrl + C` で止めても DB は動いたままです。
+mise の **`depends_post`** を使うと、タスクが終わったあとに別のタスクを実行できます。
+
+`mise.toml` に `db:stop` タスクを足し、`dev` に `depends_post` を追加します。
+
+```toml
+[tasks."db:stop"]
+description = "PostgreSQL を一時停止する（データとコンテナは残す）"
+run = "docker compose stop"
+
+[tasks.dev]
+description = "アプリを起動する"
+depends = ["db:up"]
+depends_post = ["db:stop"]
+run = "./gradlew bootRun"
+```
+
+| キー | 意味 |
+| --- | --- |
+| `depends` | このタスクの **前に** 実行するタスク |
+| `depends_post` | このタスクの **後に** 実行するタスク。`Ctrl + C` で止めたときも実行される |
+
+試してみます。
+
+```bash
+mise run dev
+```
+
+アプリが起動したら `Ctrl + C` で止めます。最後に次のように表示され、DB も止まります。
+
+```text
+[db:stop] $ docker compose stop
+ Container sample-kotlin-db-1 Stopping
+ Container sample-kotlin-db-1 Stopped
+```
+
+```bash
+docker compose ps -a
+```
+
+`STATUS` が `Exited (0)` になっていれば OK です。もう一度 `mise run dev` すれば、同じコンテナが再開します。
+
+#### `down` ではなく `stop` にしている理由
+
+| コマンド | コンテナ | データ（ボリューム） | 次の起動 |
+| --- | --- | --- | --- |
+| `docker compose stop` | 止めるだけで残す | 残る | 速い（止めたコンテナを再開するだけ） |
+| `docker compose down` | 削除する | 残る（`-v` を付けなければ） | コンテナを作り直す |
+
+アプリを止めるたびに実行されるので、軽い `stop` のほうが向いています。`db:down` は、きれいに片付けたいとき用に残しておきます。
+
+> **シェルの `trap` では動かない**
+> シェルスクリプトでよく使う `trap 'docker compose stop' EXIT` を `run` に書く方法は、mise のタスクでは動きません。
+> `Ctrl + C` を押すと、mise がタスクのシェルごと止めてしまい、`trap` が実行されないためです。mise では `depends_post` を使います。
+
+> **注意**
+> 別のターミナルで `psql` などから DB を使っていても、`mise run dev` を止めると DB は止まります。
+> `./gradlew test` は Testcontainers の DB を使うので影響しません。
+
 ## 補足: Spring Boot の Docker Compose 連携
 
 `spring-boot-docker-compose` という依存を追加すると、`bootRun` したときに Spring Boot が `compose.yaml` を見つけて自動で `docker compose up` し、接続情報も自動設定してくれます。
@@ -282,6 +343,7 @@ mise run dev      # DB を起動してからアプリを起動
 - [ ] `docker compose ps` で db が healthy
 - [ ] `mise run dev` でアプリが起動し、`/actuator/health` が `UP`
 - [ ] `\d todos` でテーブル定義が見える
+- [ ] `mise run dev` を `Ctrl + C` で止めると、DB も `Exited` になる
 
 ```bash
 git add -A && git commit -m "feat: PostgreSQL と Flyway を設定"

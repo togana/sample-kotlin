@@ -219,9 +219,14 @@ run = "docker compose up -d --wait"
 description = "PostgreSQL を停止する"
 run = "docker compose down"
 
+[tasks."db:stop"]
+description = "PostgreSQL を一時停止する（データとコンテナは残す）"
+run = "docker compose stop"
+
 [tasks.dev]
 description = "アプリを起動する"
 depends = ["db:up"]
+depends_post = ["db:stop"]
 run = "./gradlew bootRun"
 
 [tasks.test]
