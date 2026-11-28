@@ -12,3 +12,21 @@ DB_PASSWORD = "todo"
 SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:{{env.DB_PORT}}/{{env.DB_NAME}}"
 SPRING_DATASOURCE_USERNAME = "{{env.DB_USER}}"
 SPRING_DATASOURCE_PASSWORD = "{{env.DB_PASSWORD}}"
+
+[tasks."db:up"]
+description = "PostgreSQL を起動する"
+run = "docker compose up -d --wait"
+
+[tasks."db:stop"]
+description = "PostgreSQL を一時停止する（データとコンテナは残す）"
+run = "docker compose stop"
+
+[tasks."db:down"]
+description = "PostgreSQL を停止する"
+run = "docker compose down"
+
+[tasks.dev]
+description = "アプリを起動する"
+depends = ["db:up"]
+depends_post = ["db:stop"]
+run = "./gradlew bootRun"
