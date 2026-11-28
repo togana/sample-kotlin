@@ -84,6 +84,7 @@ Kotlin で Spring を使うときに重要なプラグインが 2 つありま�
    Spring は `@Transactional` などを実現するためにクラスを継承したプロキシを作るので、`@Component` や `@Transactional` などが付いたクラスを自動で `open` にします。
 2. **`plugin.jpa`（no-arg）**
    JPA のエンティティには引数なしのコンストラクタが必要です。`@Entity` が付いたクラスに、それを自動で生成します。
+   さらに、このハンズオンの Kotlin 2.4.21 では、`@Entity` などが付いたクラスを `open` にする処理も行います（2-4 で詳しく見ます）。
 
 依存関係の部分です。
 
@@ -109,18 +110,35 @@ kotlin {
 
 ### 2-4. エンティティ用の all-open 設定を追加する
 
-`plugin.jpa` は引数なしのコンストラクタを作りますが、クラスを `open` にはしません。
-Hibernate は遅延ロードのためにエンティティを継承したプロキシを作るので、エンティティも `open` にしておきます。
+Hibernate は、遅延ロードのためにエンティティを継承したプロキシを作ります。
+そのため、エンティティのクラスとプロパティは `final` ではなく `open` になっている必要があります。
 
-`build.gradle.kts` の `kotlin { ... }` ブロックの下に追加してください。
+Kotlin 2.4.21 では、`plugin.jpa` を入れるだけで `@Entity` / `@MappedSuperclass` / `@Embeddable` が付いたクラスが `open` になります（手元で確認済みです）。
+一方で、古い Kotlin ではこの処理がなかったため、ネット上の記事の多くは次の `allOpen` 設定を書くよう案内しています。
+
+このハンズオンでは「エンティティを open にしたい」という意図をはっきりさせるために、明示的に書いておきます。
+すでに `plugin.jpa` が同じ処理をしているので、書いても書かなくても結果は同じです。
+
+`build.gradle.kts` の `kotlin { ... }` ブロックの **外側（下）** に追加してください。
 
 ```kotlin
 allOpen {
-    annotation("jakarta.persistence.Entity")
-    annotation("jakarta.persistence.MappedSuperclass")
-    annotation("jakarta.persistence.Embeddable")
+	annotation("jakarta.persistence.Entity")
+	annotation("jakarta.persistence.MappedSuperclass")
+	annotation("jakarta.persistence.Embeddable")
 }
 ```
+
+`allOpen` は Kotlin のコンパイル設定（`kotlin { }`）の一部ではなく、all-open コンパイラプラグインの設定です。`plugins` や `dependencies` と同じく、トップレベルに置きます。
+
+> **本当に open になっているか確かめる**
+> 4 章でエンティティを作ったあと、コンパイルされたクラスを `javap` で見ると確認できます。
+>
+> ```bash
+> ./gradlew compileKotlin && javap -cp build/classes/kotlin/main com.example.todo.todo.Todo | head -3
+> ```
+>
+> `public class com.example.todo.todo.Todo` と表示されれば open です（`final` になっていると `public final class ...` と表示されます）。
 
 ### 2-5. テスト用 PostgreSQL のバージョンを固定する
 
