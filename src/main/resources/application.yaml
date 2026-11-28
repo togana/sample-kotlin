@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: todo
+  # datasource（接続先）は環境変数 SPRING_DATASOURCE_* で渡す（mise.toml の [env] を参照）
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
