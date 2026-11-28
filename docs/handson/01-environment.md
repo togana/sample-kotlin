@@ -28,18 +28,25 @@ mise --version
 リポジトリのルートで実行します。
 
 ```bash
-mise use java@temurin-25
+mise use --pin java@temurin-25
 ```
 
-`mise.toml` が作られ、次のように書かれます。
+`mise.toml` が作られ、次のように書かれます（バージョンは実行した時点の最新です）。
 
 ```toml
 [tools]
-java = "temurin-25"
+java = "temurin-25.0.5.1+2.0.LTS"
 ```
 
-`temurin-25` と書くと「Temurin の 25 系の最新」という意味になります。
-パッチバージョンまで固定したい場合は `mise use java@temurin-25.0.5.1+2.0.LTS` のように完全な名前を指定します（`mise ls-remote java | grep temurin-25` で一覧が見られます）。
+`--pin` を付けると、「Temurin の 25 系の最新」を解決した結果の **正確なバージョン** が書き込まれます。
+これで、誰がいつ `mise install` しても同じ JDK が入ります。
+
+| コマンド | mise.toml に書かれる値 | 意味 |
+| --- | --- | --- |
+| `mise use java@temurin-25` | `"temurin-25"` | 25 系の最新。パッチが出ると、人によって違うバージョンが入りうる |
+| `mise use --pin java@temurin-25` | `"temurin-25.0.5.1+2.0.LTS"` | このバージョンに固定 |
+
+バージョンを上げたいときは、もう一度 `mise use --pin java@temurin-25` を実行すると、その時点の最新に書き換わります（候補は `mise ls-remote java | grep temurin-25` で見られます）。
 
 確認します。
 

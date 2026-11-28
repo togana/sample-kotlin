@@ -148,7 +148,7 @@ docker compose exec db psql -U todo -d todo -c '\d todos'
 
 ```toml
 [tools]
-java = "temurin-25"
+java = "temurin-25.0.5.1+2.0.LTS"
 
 [tasks."db:up"]
 description = "PostgreSQL を起動する"

@@ -44,10 +44,10 @@ API を変えると Pull Request に定義の差分が出るので、「この�
 生成したクライアントを動かすために Node.js を使います。
 
 ```bash
-mise use node@24
+mise use --pin node@24
 ```
 
-`mise.toml` の `[tools]` に `node = "24"` が追加されます。
+`mise.toml` の `[tools]` に `node = "24.22.1"` のように、その時点の 24 系の最新バージョンが追加されます。
 
 ### 9-3. TypeScript クライアントを生成する
 
@@ -196,8 +196,8 @@ count: 1
 
 ```toml
 [tools]
-java = "temurin-25"
-node = "24"
+java = "temurin-25.0.5.1+2.0.LTS"
+node = "24.22.1"
 
 [tasks."db:up"]
 description = "PostgreSQL を起動する"
