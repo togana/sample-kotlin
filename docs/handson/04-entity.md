@@ -95,6 +95,13 @@ interface TodoRepository : JpaRepository<Todo, Long>
 
 - [ ] `mise run dev` で起動し、エラーが出ない（＝エンティティとテーブル定義が一致している）
 - [ ] エンティティに data class を使わない理由を説明できる
+- [ ] `Todo` が open になっている（2-4 で説明した確かめ方）
+
+```bash
+./gradlew compileKotlin && javap -cp build/classes/kotlin/main com.example.todo.todo.Todo | head -3
+```
+
+`public class com.example.todo.todo.Todo` と表示されれば OK です（`public final class` ではないこと）。
 
 ```bash
 git add -A && git commit -m "feat: Todo エンティティとリポジトリを追加"

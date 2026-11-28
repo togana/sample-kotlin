@@ -108,18 +108,17 @@ kotlin {
 
 `-Xjsr305=strict` を付けると、Spring の API に付いている null 可否の注釈を Kotlin の型（`String` / `String?`）として厳密に扱います。
 
-### 2-4. エンティティ用の all-open 設定を追加する
+### 2-4. エンティティが open になる仕組みを知る（設定は不要）
 
 Hibernate は、遅延ロードのためにエンティティを継承したプロキシを作ります。
 そのため、エンティティのクラスとプロパティは `final` ではなく `open` になっている必要があります。
 
-Kotlin 2.4.21 では、`plugin.jpa` を入れるだけで `@Entity` / `@MappedSuperclass` / `@Embeddable` が付いたクラスが `open` になります（手元で確認済みです）。
-一方で、古い Kotlin ではこの処理がなかったため、ネット上の記事の多くは次の `allOpen` 設定を書くよう案内しています。
+Kotlin 2.4.21 では、`plugin.jpa` を入れるだけで `@Entity` / `@MappedSuperclass` / `@Embeddable` が付いたクラスが `open` になります。
+**追加の設定は要りません。** 2-1 で Spring Initializr が生成した `build.gradle.kts` に何も書かれていないのも、そのためです。
 
-このハンズオンでは「エンティティを open にしたい」という意図をはっきりさせるために、明示的に書いておきます。
-すでに `plugin.jpa` が同じ処理をしているので、書いても書かなくても結果は同じです。
+#### 古い記事に出てくる `allOpen` について
 
-`build.gradle.kts` の `kotlin { ... }` ブロックの **外側（下）** に追加してください。
+ネット上の記事には、次の設定を `build.gradle.kts` に足すよう書いているものがよくあります。
 
 ```kotlin
 allOpen {
@@ -129,16 +128,21 @@ allOpen {
 }
 ```
 
-`allOpen` は Kotlin のコンパイル設定（`kotlin { }`）の一部ではなく、all-open コンパイラプラグインの設定です。`plugins` や `dependencies` と同じく、トップレベルに置きます。
+これは、`plugin.jpa` がクラスを open にしなかった古い Kotlin のための設定です。
+今のバージョンで書いても結果は変わらず、「なぜ必要なのか」と後から悩む原因になるだけなので、このハンズオンでは書きません。
 
-> **本当に open になっているか確かめる**
-> 4 章でエンティティを作ったあと、コンパイルされたクラスを `javap` で見ると確認できます。
->
-> ```bash
-> ./gradlew compileKotlin && javap -cp build/classes/kotlin/main com.example.todo.todo.Todo | head -3
-> ```
->
-> `public class com.example.todo.todo.Todo` と表示されれば open です（`final` になっていると `public final class ...` と表示されます）。
+> 古いプロジェクトでこの設定を見かけたら、`kotlin { ... }` の中ではなく **トップレベル** に置かれているのが正しい形です。
+> `allOpen` は Kotlin のコンパイル設定ではなく、all-open コンパイラプラグインの設定だからです。
+
+#### 本当に open になっているか確かめる
+
+4 章でエンティティを作ったあとに、コンパイルされたクラスを `javap` で見ると確かめられます（4 章のチェックポイントにも入れています）。
+
+```bash
+./gradlew compileKotlin && javap -cp build/classes/kotlin/main com.example.todo.todo.Todo | head -3
+```
+
+`public class com.example.todo.todo.Todo` と表示されれば open です。`final` になっていると `public final class ...` と表示されます。
 
 ### 2-5. テスト用 PostgreSQL のバージョンを固定する
 
@@ -351,7 +355,8 @@ BUILD SUCCESSFUL
 ## チェックポイント
 
 - [ ] `./gradlew test` が成功する
-- [ ] `plugin.spring` / `plugin.jpa` / `allOpen` がそれぞれ何のためにあるか説明できる
+- [ ] `plugin.spring` / `plugin.jpa` がそれぞれ何のためにあるか説明できる
+- [ ] 古い記事に出てくる `allOpen` 設定が、今は不要な理由を説明できる
 - [ ] `build.gradle.kts` にバージョン番号が直接書かれていない（すべて `gradle/libs.versions.toml` にある）
 - [ ] `gradle.lockfile` と `settings-gradle.lockfile` ができている
 
