@@ -199,6 +199,18 @@ count: 1
 java = "temurin-25.0.5.1+2.0.LTS"
 node = "24.22.1"
 
+[env]
+# DB の接続情報（compose.yaml と Spring Boot の両方がここを参照する）
+DB_PORT = "5432"
+DB_NAME = "todo"
+DB_USER = "todo"
+DB_PASSWORD = "todo"
+
+# Spring Boot は SPRING_DATASOURCE_* を spring.datasource.* として読む
+SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:{{env.DB_PORT}}/{{env.DB_NAME}}"
+SPRING_DATASOURCE_USERNAME = "{{env.DB_USER}}"
+SPRING_DATASOURCE_PASSWORD = "{{env.DB_PASSWORD}}"
+
 [tasks."db:up"]
 description = "PostgreSQL を起動する"
 run = "docker compose up -d --wait"

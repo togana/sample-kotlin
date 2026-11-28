@@ -66,7 +66,7 @@ flowchart LR
 
 ```text
 .
-├── mise.toml                  # ランタイムとタスク
+├── mise.toml                  # ランタイム、環境変数（DB の接続情報）、タスク
 ├── compose.yaml               # PostgreSQL
 ├── build.gradle.kts
 ├── gradle.lockfile            # 推移的依存も含めたロックファイル（コミットする）
