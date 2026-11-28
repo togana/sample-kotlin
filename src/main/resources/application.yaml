@@ -1,8 +1,12 @@
 spring:
   application:
     name: todo
-  # datasource（接続先）は環境変数 SPRING_DATASOURCE_* で渡す（mise.toml の [env] を参照）
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  docker:
+    compose:
+      lifecycle-management: start-and-stop # 既定。start-only にすると、アプリを止めても DB は動いたまま
+      stop:
+        command: stop                      # 既定。down にすると、コンテナも削除する
