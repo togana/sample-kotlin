@@ -30,7 +30,7 @@ flowchart LR
 | フレームワーク | Spring Boot 4.2 (Web MVC / Data JPA / Validation / Actuator) | Gradle |
 | ビルド | Gradle 9 | Gradle Wrapper |
 | 依存の固定 | Version Catalog + ロックファイル | `gradle/libs.versions.toml` / `gradle.lockfile` |
-| DB | PostgreSQL 18.7（ダイジェストで固定） | Docker Compose / Testcontainers |
+| DB | PostgreSQL 18.7（ダイジェストで固定） | Docker Compose（Spring Boot の Docker Compose 連携で自動起動） / Testcontainers |
 | マイグレーション | Flyway | Gradle |
 | テスト | JUnit 5 + Testcontainers | Gradle |
 | API 定義 | springdoc-openapi (OpenAPI 3.1) | Gradle |
@@ -53,7 +53,7 @@ flowchart LR
 ## 前提
 
 - macOS（Linux でもほぼ同じ手順で進められます）
-- Docker Desktop など、`docker compose` が使える環境
+- Docker Desktop や Colima など、`docker compose` が使える環境
 - [mise](https://mise.jdx.dev/) がインストール済み
 - エディタは IntelliJ IDEA を推奨します（Community 版で十分です）
 

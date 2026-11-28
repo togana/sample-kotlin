@@ -332,18 +332,149 @@ docker compose ps -a
 > 別のターミナルで `psql` などから DB を使っていても、`mise run dev` を止めると DB は止まります。
 > `./gradlew test` は Testcontainers の DB を使うので影響しません。
 
-## 補足: Spring Boot の Docker Compose 連携
+### 3-9. Spring Boot の Docker Compose 連携に切り替える
 
-`spring-boot-docker-compose` という依存を追加すると、`bootRun` したときに Spring Boot が `compose.yaml` を見つけて自動で `docker compose up` し、接続情報も自動設定してくれます。
-便利ですが、このハンズオンでは仕組みを理解するために、自分で起動して接続先を環境変数で渡す方法をとっています。
+ここまでは、DB の起動・停止と接続先の受け渡しを、mise と環境変数で自分で組み立ててきました。
+Spring Boot には、これを丸ごと引き受ける **Docker Compose 連携**（`spring-boot-docker-compose`）があります。仕組みを理解したうえで、こちらに切り替えます。
+
+| やること | 3-8 まで（自分で組み立て） | 3-9 から（Docker Compose 連携） |
+| --- | --- | --- |
+| 起動時に DB を起動 | mise の `depends = ["db:up"]` | Spring Boot が `docker compose up` |
+| 停止時に DB を停止 | mise の `depends_post = ["db:stop"]` | Spring Boot が `docker compose stop` |
+| 接続先を Spring Boot に渡す | `SPRING_DATASOURCE_*` 環境変数 | Spring Boot が起動したコンテナの設定から読み取る |
+| `compose.yaml` の値 | mise の `DB_*` | **変わらず** mise の `DB_*` |
+
+```mermaid
+sequenceDiagram
+  participant You as あなた
+  participant App as Spring Boot
+  participant DC as docker compose
+  You->>App: mise run dev（./gradlew bootRun）
+  App->>DC: compose.yaml を見つけて up
+  DC-->>App: healthy になるまで待つ
+  App->>DC: コンテナの POSTGRES_* とポートを読む
+  App->>App: 接続先を自動設定して起動
+  You->>App: Ctrl + C
+  App->>DC: stop
+```
+
+#### 依存を追加する
+
+`gradle/libs.versions.toml` の `[libraries]` に追加します（Spring Boot が管理しているので、バージョンは書きません）。
+
+```toml
+spring-boot-docker-compose = { module = "org.springframework.boot:spring-boot-docker-compose" }
+```
+
+`build.gradle.kts` の `dependencies` に追加します。
+
+```kotlin
+developmentOnly(libs.spring.boot.docker.compose)
+```
+
+`developmentOnly` は、`bootRun` など **開発中だけ** 使う依存です。本番用の jar（`./gradlew bootJar`）には入りません。
+
+ロックファイルを更新します。
+
+```bash
+./gradlew dependencies --write-locks
+git diff gradle.lockfile
+```
+
+差分を見ると、追加された行は次のようになっています。
+
+```text
++org.springframework.boot:spring-boot-docker-compose:4.2.0=developmentOnly,runtimeClasspath
+```
+
+`productionRuntimeClasspath`（本番用 jar の中身）に入っていないことが、ロックファイルからも確かめられます。
+
+#### mise.toml から不要になった設定を消す
+
+Spring Boot が DB の起動・停止と接続先の設定をするので、`mise.toml` の次の設定は要らなくなります。
+
+- `SPRING_DATASOURCE_URL` / `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD`
+- `dev` タスクの `depends` と `depends_post`、`db:stop` タスク
+
+```toml
+[tools]
+java = "temurin-25.0.5.1+2.0.LTS"
+
+[env]
+# DB の接続情報（compose.yaml がここを参照する）
+DB_PORT = "5432"
+DB_NAME = "todo"
+DB_USER = "todo"
+DB_PASSWORD = "todo"
+
+[tasks."db:up"]
+description = "PostgreSQL を起動する"
+run = "docker compose up -d --wait"
+
+[tasks."db:down"]
+description = "PostgreSQL を停止する"
+run = "docker compose down"
+
+[tasks.dev]
+description = "アプリを起動する（DB は Spring Boot が起動・停止する）"
+run = "./gradlew bootRun"
+```
+
+`DB_*` は残します。Spring Boot は内部で `docker compose` コマンドを実行するので、`compose.yaml` の `${DB_USER}` などを埋めるために、これまでどおり環境変数が必要です。
+`db:up` / `db:down` も、`psql` で中を見たいときなど、DB だけを動かしたいとき用に残しておきます。
+
+> **`SPRING_DATASOURCE_*` を残すとどうなるか**
+> Docker Compose 連携が読み取った接続先のほうが優先されます（わざと間違った URL を設定しても、コンテナに接続しました）。
+> 残しても動作は変わりませんが、実際には使われない設定になって紛らわしいので消しておきます。
+> 本番環境では Docker Compose 連携が入っていないので、これまでどおり `SPRING_DATASOURCE_*` で接続先を渡します。
+
+#### 動かしてみる
+
+DB を一度止めてから、アプリだけを起動します。
+
+```bash
+mise run db:down
+mise run dev
+```
+
+ログに次のような行が出ます。
+
+```text
+DockerComposeLifecycleManager : Using Docker Compose file .../sample-kotlin/compose.yaml
+DockerCli                     :  Container sample-kotlin-db-1 Started
+DockerCli                     :  Container sample-kotlin-db-1 Healthy
+FlywayExecutor                : Database: jdbc:postgresql://127.0.0.1:5432/todo?ApplicationName=todo (PostgreSQL 18.7)
+```
+
+`compose.yaml` の healthcheck が healthy になるまで待ってから、接続していることがわかります。
+`Ctrl + C` で止めると、DB のコンテナも `Exited (0)` になります（`docker compose ps -a` で確認できます）。
+
+#### 知っておくと良い挙動
+
+| 場面 | 挙動 |
+| --- | --- |
+| DB をすでに `mise run db:up` などで起動していた | `There are already Docker Compose services running, skipping startup` と出て起動を飛ばす。**アプリを止めても、その DB は止めない**（自分で起動したものだけを止める） |
+| `./gradlew test` | テストでは Docker Compose 連携は動かない（Testcontainers の DB を使う）。`DB_*` がなくてもテストは通る |
+| mise が有効でないシェルや IDE から起動した | `compose.yaml` の `${DB_USER:?...}` が埋まらず、3-2 で書いたエラーメッセージで止まる |
+
+停止のしかたは `application.yaml` で変えられます。
+
+```yaml
+spring:
+  docker:
+    compose:
+      lifecycle-management: start-and-stop # 既定。start-only にすると、アプリを止めても DB は動いたまま
+      stop:
+        command: stop                      # 既定。down にすると、コンテナも削除する
+```
 
 ## チェックポイント
 
-- [ ] `mise env` に `DB_*` と `SPRING_DATASOURCE_*` が出る
-- [ ] `docker compose ps` で db が healthy
-- [ ] `mise run dev` でアプリが起動し、`/actuator/health` が `UP`
+- [ ] `mise env` に `DB_*` が出る
 - [ ] `\d todos` でテーブル定義が見える
+- [ ] DB を止めた状態から `mise run dev` すると、Spring Boot が DB を起動し、`/actuator/health` が `UP`
 - [ ] `mise run dev` を `Ctrl + C` で止めると、DB も `Exited` になる
+- [ ] `gradle.lockfile` で、`spring-boot-docker-compose` が `productionRuntimeClasspath` に入っていない
 
 ```bash
 git add -A && git commit -m "feat: PostgreSQL と Flyway を設定"

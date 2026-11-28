@@ -200,16 +200,11 @@ java = "temurin-25.0.5.1+2.0.LTS"
 node = "24.22.1"
 
 [env]
-# DB の接続情報（compose.yaml と Spring Boot の両方がここを参照する）
+# DB の接続情報（compose.yaml がここを参照する）
 DB_PORT = "5432"
 DB_NAME = "todo"
 DB_USER = "todo"
 DB_PASSWORD = "todo"
-
-# Spring Boot は SPRING_DATASOURCE_* を spring.datasource.* として読む
-SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:{{env.DB_PORT}}/{{env.DB_NAME}}"
-SPRING_DATASOURCE_USERNAME = "{{env.DB_USER}}"
-SPRING_DATASOURCE_PASSWORD = "{{env.DB_PASSWORD}}"
 
 [tasks."db:up"]
 description = "PostgreSQL を起動する"
@@ -219,14 +214,8 @@ run = "docker compose up -d --wait"
 description = "PostgreSQL を停止する"
 run = "docker compose down"
 
-[tasks."db:stop"]
-description = "PostgreSQL を一時停止する（データとコンテナは残す）"
-run = "docker compose stop"
-
 [tasks.dev]
-description = "アプリを起動する"
-depends = ["db:up"]
-depends_post = ["db:stop"]
+description = "アプリを起動する（DB は Spring Boot が起動・停止する）"
 run = "./gradlew bootRun"
 
 [tasks.test]
