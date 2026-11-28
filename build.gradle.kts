@@ -43,6 +43,7 @@ dependencies {
 	testImplementation(libs.testcontainers.junit.jupiter)
 	testImplementation(libs.testcontainers.postgresql)
 	testRuntimeOnly(libs.junit.platform.launcher)
+	developmentOnly(libs.spring.boot.docker.compose)
 }
 
 kotlin {
