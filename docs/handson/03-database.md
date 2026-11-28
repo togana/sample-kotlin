@@ -420,6 +420,8 @@ description = "アプリを起動する（DB は Spring Boot が起動・停止�
 run = "./gradlew bootRun"
 ```
 
+`application.yaml` の `# datasource（接続先）は環境変数 SPRING_DATASOURCE_* で渡す ...` というコメントも、事実と合わなくなるので消しておきます。
+
 `DB_*` は残します。Spring Boot は内部で `docker compose` コマンドを実行するので、`compose.yaml` の `${DB_USER}` などを埋めるために、これまでどおり環境変数が必要です。
 `db:up` / `db:down` も、`psql` で中を見たいときなど、DB だけを動かしたいとき用に残しておきます。
 
