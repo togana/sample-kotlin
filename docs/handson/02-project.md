@@ -146,22 +146,79 @@ allOpen {
 
 ### 2-5. テスト用 PostgreSQL のバージョンを固定する
 
-`src/test/kotlin/com/example/todo/TestcontainersConfiguration.kt` を開き、`postgres:latest` を `postgres:18` に変えます。
+生成された `TestcontainersConfiguration.kt` は `postgres:latest` を使っています。
 `latest` のままだと、ある日突然メジャーバージョンが上がってテストの挙動が変わる恐れがあります。
+
+#### イメージの指定は細かさが選べる
+
+Docker イメージの指定には、次のような段階があります。
+
+| 指定 | 指すもの | 変わりうるもの |
+| --- | --- | --- |
+| `postgres:latest` | 最新版 | メジャーバージョンも変わる |
+| `postgres:18` | 18 系の最新 | マイナーバージョン（18.7 → 18.8） |
+| `postgres:18.7` | 18.7 | ベース OS（今は Debian 13 "trixie"。将来の既定が変わるかもしれない） |
+| `postgres:18.7-trixie` | 18.7 + Debian 13 | **中身**（OS のセキュリティ更新などで、同じタグのまま作り直される） |
+| `postgres:18.7-trixie@sha256:...` | ダイジェストで指定した 1 つのイメージ | 変わらない |
+
+Docker のタグは「付け替えられるラベル」なので、`18.7-trixie` のように細かく書いても、公式イメージは同じタグのまま作り直されることがあります。
+**中身まで完全に固定できるのは、ダイジェスト（`@sha256:...`）だけ** です。2-7 のロックファイルと同じ考え方を、Docker イメージにも当てはめるわけです。
+
+このハンズオンでは、読みやすさのためにタグも残しつつ、ダイジェストで固定します。タグとダイジェストを両方書くと、Docker はダイジェストのほうを使い、タグは人間向けのメモの扱いになります。
+
+#### ダイジェストを調べる
+
+```bash
+docker buildx imagetools inspect postgres:18.7-trixie --format '{{.Manifest.Digest}}'
+```
+
+```text
+sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+```
+
+これは、Intel 用や Apple Silicon 用など、すべてのアーキテクチャをまとめた「インデックス」のダイジェストです。そのため、Mac でも CI の Linux（amd64）でも同じ指定で動きます。
+
+> ダイジェストは手元で調べた最新の値を使ってください。上の値は 2026-11-28 時点のものです。
+
+#### TestcontainersConfiguration.kt を書き換える
+
+`src/test/kotlin/com/example/todo/TestcontainersConfiguration.kt` を開き、次のように変えます。
 
 ```kotlin
 @TestConfiguration(proxyBeanMethods = false)
 class TestcontainersConfiguration {
 
-    @Bean
-    @ServiceConnection
-    fun postgresContainer(): PostgreSQLContainer {
-        return PostgreSQLContainer(DockerImageName.parse("postgres:18"))
-    }
+	@Bean
+	@ServiceConnection
+	fun postgresContainer(): PostgreSQLContainer {
+		return PostgreSQLContainer(
+			DockerImageName.parse("postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328")
+				.asCompatibleSubstituteFor("postgres"),
+		)
+	}
 }
 ```
 
+`.asCompatibleSubstituteFor("postgres")` が必要なのは、Testcontainers の事情です。
+Testcontainers は「渡されたイメージが本当に PostgreSQL か」を名前で確認します。「タグ＋ダイジェスト」の形だと名前を正しく読み取れず、次のエラーになります。
+
+```text
+Failed to verify that image 'postgres:18.7-trixie@sha256:...' is a compatible substitute for 'postgres'.
+```
+
+`asCompatibleSubstituteFor("postgres")` で「これは postgres イメージです」と明示すると、通るようになります。
+ダイジェストだけ（`postgres@sha256:...`）を書く方法なら、この 1 行は要りません。ただ、どのバージョンなのかがコードから読めなくなるので、ここではタグも残しています。
+
 `@ServiceConnection` を付けると、起動したコンテナの接続先（URL、ユーザー名、パスワード）を Spring Boot が自動で DataSource に設定します。
+
+#### バージョンを上げるとき
+
+ダイジェストで固定すると、セキュリティ更新も自動では入らなくなります。上げるときは、タグとダイジェストを一緒に書き換えます。
+
+1. `docker buildx imagetools inspect postgres:18.8-trixie --format '{{.Manifest.Digest}}'` で新しいダイジェストを調べる
+2. タグとダイジェストを書き換える（3 章の `compose.yaml` にも同じ指定があるので、両方を揃える）
+
+> Renovate などの依存更新ツールを使うと、ダイジェストの更新 PR を自動で作れます。
 
 ### 2-6. バージョンを Version Catalog にまとめる
 

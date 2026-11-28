@@ -15,7 +15,7 @@
 ```yaml
 services:
   db:
-    image: postgres:18
+    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     environment:
       POSTGRES_DB: todo
       POSTGRES_USER: todo
@@ -36,7 +36,7 @@ volumes:
 
 ポイントは次のとおりです。
 
-- **イメージのタグを固定する**: `postgres:18` のようにメジャーバージョンを指定します。
+- **イメージを固定する**: 2-5 の `TestcontainersConfiguration.kt` と **同じ** タグとダイジェストを書きます。開発用の DB とテスト用の DB が同じイメージになるので、「テストでは通るのに手元では動かない」を防げます。Docker Compose はタグとダイジェストの両方を書いた形をそのまま理解するので、Testcontainers のような追加の指定は要りません。
 - **ボリュームのマウント先**: PostgreSQL 18 の公式イメージから、データの置き場所が `/var/lib/postgresql/18/docker` に変わりました。マウント先は `/var/lib/postgresql` にします（17 以前の記事に多い `/var/lib/postgresql/data` ではありません）。
 - **healthcheck**: DB が接続を受け付けられる状態になったかを Docker が判定できるようにします。次の `--wait` で使います。
 

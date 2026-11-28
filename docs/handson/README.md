@@ -30,7 +30,7 @@ flowchart LR
 | フレームワーク | Spring Boot 4.2 (Web MVC / Data JPA / Validation / Actuator) | Gradle |
 | ビルド | Gradle 9 | Gradle Wrapper |
 | 依存の固定 | Version Catalog + ロックファイル | `gradle/libs.versions.toml` / `gradle.lockfile` |
-| DB | PostgreSQL 18 | Docker Compose |
+| DB | PostgreSQL 18.7（ダイジェストで固定） | Docker Compose / Testcontainers |
 | マイグレーション | Flyway | Gradle |
 | テスト | JUnit 5 + Testcontainers | Gradle |
 | API 定義 | springdoc-openapi (OpenAPI 3.1) | Gradle |
