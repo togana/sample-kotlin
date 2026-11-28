@@ -26,9 +26,10 @@ flowchart LR
 | 役割 | 技術 | 管理方法 |
 | --- | --- | --- |
 | ランタイム | Java 25 (Temurin) / Node.js 24 | mise |
-| 言語 | Kotlin 2.4 | Gradle プラグイン |
+| 言語 | Kotlin 2.4 | Gradle プラグイン（Version Catalog） |
 | フレームワーク | Spring Boot 4.2 (Web MVC / Data JPA / Validation / Actuator) | Gradle |
 | ビルド | Gradle 9 | Gradle Wrapper |
+| 依存の固定 | Version Catalog + ロックファイル | `gradle/libs.versions.toml` / `gradle.lockfile` |
 | DB | PostgreSQL 18 | Docker Compose |
 | マイグレーション | Flyway | Gradle |
 | テスト | JUnit 5 + Testcontainers | Gradle |
@@ -68,8 +69,11 @@ flowchart LR
 ├── mise.toml                  # ランタイムとタスク
 ├── compose.yaml               # PostgreSQL
 ├── build.gradle.kts
+├── gradle.lockfile            # 推移的依存も含めたロックファイル（コミットする）
+├── settings-gradle.lockfile
 ├── settings.gradle.kts
-├── gradlew / gradle/          # Gradle Wrapper
+├── gradlew / gradle/wrapper/  # Gradle Wrapper
+├── gradle/libs.versions.toml  # バージョンと依存の一覧（Version Catalog）
 ├── openapi/openapi.yaml       # 書き出した API 定義（コミットする）
 ├── clients/
 │   ├── example.ts             # 生成クライアントの利用例

@@ -66,7 +66,7 @@ Gradle と Kotlin は、mise ではなく **プロジェクト側で管理** し
 | 対象 | 管理するもの | 理由 |
 | --- | --- | --- |
 | Gradle | Gradle Wrapper（`./gradlew`） | `gradle/wrapper/gradle-wrapper.properties` にバージョンが書かれ、誰が実行しても同じ Gradle が使われる |
-| Kotlin | `build.gradle.kts` の `kotlin("jvm") version "..."` | コンパイラは Gradle プラグインとして取得される |
+| Kotlin | Kotlin Gradle プラグインのバージョン（2 章で `gradle/libs.versions.toml` にまとめる） | コンパイラは Gradle プラグインとして取得される |
 
 mise で持つのは「Gradle を動かすための JDK」だけ、と考えてください。
 
@@ -86,7 +86,7 @@ docker compose version
 - [ ] `docker compose version` が動く
 
 ```bash
-git add mise.toml && git commit -m "mise で Java 25 を固定"
+git add mise.toml && git commit -m "chore: mise で Java 25 のバージョンを固定"
 ```
 
 次へ: [2. Spring Boot プロジェクトを作る](02-project.md)

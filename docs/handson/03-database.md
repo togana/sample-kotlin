@@ -183,7 +183,7 @@ mise run dev      # DB を起動してからアプリを起動
 - [ ] `\d todos` でテーブル定義が見える
 
 ```bash
-git add -A && git commit -m "PostgreSQL と Flyway を設定"
+git add -A && git commit -m "feat: PostgreSQL と Flyway を設定"
 ```
 
 次へ: [4. エンティティとリポジトリ](04-entity.md)

@@ -141,7 +141,173 @@ class TestcontainersConfiguration {
 
 `@ServiceConnection` を付けると、起動したコンテナの接続先（URL、ユーザー名、パスワード）を Spring Boot が自動で DataSource に設定します。
 
-### 2-6. テストを実行する
+### 2-6. バージョンを Version Catalog にまとめる
+
+今の `build.gradle.kts` には、Kotlin のバージョン `2.4.21` が 3 回出てきます（`jvm`、`plugin.spring`、`plugin.jpa`）。
+Kotlin を上げるときに 1 か所だけ直し忘れると、プラグインのバージョンがずれてビルドが壊れます。
+
+Gradle の **Version Catalog** を使うと、バージョンと依存ライブラリの一覧を `gradle/libs.versions.toml` の 1 か所にまとめられます。
+このファイル名で置くだけで Gradle が自動で読み込むので、`settings.gradle.kts` の変更は要りません。
+
+`gradle/libs.versions.toml` を作ります。
+
+```toml
+[versions]
+kotlin = "2.4.21"
+spring-boot = "4.2.0"
+spring-dependency-management = "1.1.7"
+
+[libraries]
+# バージョンは Spring Boot (dependency-management プラグイン) が決める
+spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
+spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
+jackson-module-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
+postgresql = { module = "org.postgresql:postgresql" }
+
+# テスト用
+spring-boot-starter-actuator-test = { module = "org.springframework.boot:spring-boot-starter-actuator-test" }
+spring-boot-starter-data-jpa-test = { module = "org.springframework.boot:spring-boot-starter-data-jpa-test" }
+spring-boot-starter-flyway-test = { module = "org.springframework.boot:spring-boot-starter-flyway-test" }
+spring-boot-starter-validation-test = { module = "org.springframework.boot:spring-boot-starter-validation-test" }
+spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
+kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5" }
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
+kotlin-jpa = { id = "org.jetbrains.kotlin.plugin.jpa", version.ref = "kotlin" }
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "spring-dependency-management" }
+```
+
+| セクション | 書くもの |
+| --- | --- |
+| `[versions]` | バージョン番号に名前を付けたもの。`version.ref = "kotlin"` のように参照する |
+| `[libraries]` | 依存ライブラリ。`module = "グループ:名前"` |
+| `[plugins]` | Gradle プラグイン |
+
+`[libraries]` の多くにバージョンを書いていないのは、2-3 で説明したとおり、Spring Boot が互換性のあるバージョンを決めてくれるからです。
+Spring Boot が管理していないライブラリ（8 章の springdoc など）だけ、`version.ref` でバージョンを付けます。
+
+`build.gradle.kts` の `plugins` と `dependencies` を、カタログを参照する形に書き換えます。
+
+```kotlin
+plugins {
+	alias(libs.plugins.kotlin.jvm)
+	alias(libs.plugins.kotlin.spring)
+	alias(libs.plugins.spring.boot)
+	alias(libs.plugins.spring.dependency.management)
+	alias(libs.plugins.kotlin.jpa)
+}
+
+// group / version / java / repositories はそのまま
+
+dependencies {
+	implementation(libs.spring.boot.starter.actuator)
+	implementation(libs.spring.boot.starter.data.jpa)
+	implementation(libs.spring.boot.starter.flyway)
+	implementation(libs.spring.boot.starter.validation)
+	implementation(libs.spring.boot.starter.webmvc)
+	implementation(libs.flyway.database.postgresql)
+	implementation(libs.kotlin.reflect)
+	implementation(libs.jackson.module.kotlin)
+	runtimeOnly(libs.postgresql)
+	testImplementation(libs.spring.boot.starter.actuator.test)
+	testImplementation(libs.spring.boot.starter.data.jpa.test)
+	testImplementation(libs.spring.boot.starter.flyway.test)
+	testImplementation(libs.spring.boot.starter.validation.test)
+	testImplementation(libs.spring.boot.starter.webmvc.test)
+	testImplementation(libs.spring.boot.testcontainers)
+	testImplementation(libs.kotlin.test.junit5)
+	testImplementation(libs.testcontainers.junit.jupiter)
+	testImplementation(libs.testcontainers.postgresql)
+	testRuntimeOnly(libs.junit.platform.launcher)
+}
+```
+
+- TOML の名前の `-` は、Kotlin 側では `.` になります（`spring-boot-starter-webmvc` → `libs.spring.boot.starter.webmvc`）。
+- IntelliJ IDEA では `libs.` と打つと補完が効きます。カタログを書き換えたら、Gradle の再読み込み（象のアイコン）を押してください。
+- これで Kotlin を上げるときは `[versions]` の `kotlin = "..."` を 1 か所直すだけで、3 つのプラグインがすべて揃って上がります。
+
+### 2-7. ロックファイルで推移的依存を固定する
+
+`build.gradle.kts` に書いたのは直接使うライブラリだけですが、実際にはその依存の依存（**推移的依存**）が 190 個ほど使われます。
+**ロックファイル** を作ると、推移的依存も含めた「実際に使われる全ライブラリとバージョン」がファイルに記録されます。
+
+- 手元と CI で、確実に同じバージョンが使われる
+- Spring Boot を上げたときなどに、裏で何が変わったかが **Pull Request の差分として見える**
+
+`build.gradle.kts` の `repositories { ... }` の下に追加します。
+
+```kotlin
+dependencyLocking {
+	lockAllConfigurations()
+}
+```
+
+ロックファイルを書き出します。
+
+```bash
+./gradlew dependencies --write-locks
+```
+
+2 つのファイルができます。
+
+| ファイル | 中身 |
+| --- | --- |
+| `gradle.lockfile` | プロジェクトの依存（推移的依存を含む）。1 行が 1 ライブラリ |
+| `settings-gradle.lockfile` | `settings.gradle.kts` 側で解決するもの（今は空） |
+
+`gradle.lockfile` を開くと、次のような行が並んでいます。
+
+```text
+org.springframework:spring-core:7.1.0=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.testcontainers:testcontainers:2.0.5=testCompileClasspath,testRuntimeClasspath
+```
+
+`=` の右は、そのライブラリを使う場面（コンパイル時、実行時、テスト時など）です。
+どちらのファイルも手で編集せず、**コミットします**。
+
+#### ロックファイルがあると何が起きるか
+
+依存を変えたのにロックファイルを更新しないと、ビルドが止まります。8 章で依存を追加するときに、実際に次のようなエラーを見ることになります。
+
+```text
+> Resolved 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1' which is not part of the dependency lock state
+```
+
+カタログのバージョンを変えた場合はこうなります（例：Spring Boot の番号だけ変えたとき）。
+
+```text
+> Did not resolve 'org.flywaydb:flyway-core:12.11.0' which has been forced / substituted to a different version: '12.4.0'
+```
+
+依存を変えたら、必ずもう一度 `./gradlew dependencies --write-locks` を実行し、カタログとロックファイルを一緒にコミットする、と覚えておいてください。
+
+> **差分を体験してみる（任意）**
+> `libs.versions.toml` の `spring-boot` を `4.1.3` に変えて `--write-locks` を実行し、`git diff --stat` を見てください。
+> Spring Boot の番号を 1 か所変えただけで、`gradle.lockfile` の約 100 行（全体の半分ほど）が書き換わります（spring-core が `7.1.0` → `7.0.11` など）。
+> 確認したら `git checkout .` で元に戻します。
+
+あるライブラリが、なぜそのバージョンになったのかを調べるときは、`dependencyInsight` が便利です。
+
+```bash
+./gradlew dependencyInsight --dependency spring-core --configuration runtimeClasspath
+```
+
+> **補足：プラグイン自体はロックされない**
+> `lockAllConfigurations()` で固定されるのは、プロジェクトの依存です。Gradle プラグインのバージョンは、カタログの `[plugins]` に書いた番号で固定されます。
+
+### 2-8. テストを実行する
 
 ```bash
 ./gradlew test
@@ -156,13 +322,23 @@ BUILD SUCCESSFUL
 
 と出れば OK です。
 
+> **Colima を使っている場合**
+> Testcontainers が Docker を見つけられずに `Could not find a valid Docker environment` で失敗するときは、`~/.zshrc` などに次の 2 行を設定してください。
+>
+> ```bash
+> export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
+> export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+> ```
+
 ## チェックポイント
 
 - [ ] `./gradlew test` が成功する
 - [ ] `plugin.spring` / `plugin.jpa` / `allOpen` がそれぞれ何のためにあるか説明できる
+- [ ] `build.gradle.kts` にバージョン番号が直接書かれていない（すべて `gradle/libs.versions.toml` にある）
+- [ ] `gradle.lockfile` と `settings-gradle.lockfile` ができている
 
 ```bash
-git add -A && git commit -m "Spring Initializr でプロジェクト作成"
+git add -A && git commit -m "chore: Version Catalog とロックファイルで依存を管理"
 ```
 
 次へ: [3. Docker で DB を立てて接続する](03-database.md)

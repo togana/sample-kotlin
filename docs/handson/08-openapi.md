@@ -19,11 +19,41 @@ REST API の仕様（パス、パラメータ、リクエスト・レスポン�
 
 ### 8-1. 依存関係を追加する
 
+2 章で作った Version Catalog に追加します。springdoc は Spring Boot が管理していないので、バージョンも書きます。
+
+`gradle/libs.versions.toml`
+
+```toml
+[versions]
+# ...既存の行の下に追加
+springdoc = "3.2.1"
+
+[libraries]
+# ...既存の行の下に追加
+springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+```
+
 `build.gradle.kts` の `dependencies` に追加します。
 
 ```kotlin
-implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
+implementation(libs.springdoc.openapi.starter.webmvc.ui)
 ```
+
+この状態でアプリを起動しようとすると、ロックファイルにない依存なのでビルドが止まります。
+
+```text
+> Resolved 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1' which is not part of the dependency lock state
+```
+
+ロックファイルを更新します。
+
+```bash
+./gradlew dependencies --write-locks
+git diff --stat
+```
+
+`gradle.lockfile` に springdoc 本体と、`swagger-core` などの推移的依存が追加されたことがわかります。
+`build.gradle.kts` に書いたのは 1 行だけですが、実際には十数個のライブラリが増えています。
 
 > springdoc は、Spring Boot 4 系では **3.x** を使います（2.x は Spring Boot 3 用です）。
 > 最新版は [Maven Central](https://central.sonatype.com/artifact/org.springdoc/springdoc-openapi-starter-webmvc-ui) で確認できます。
@@ -210,7 +240,7 @@ annotation class NotFoundResponse
 - [ ] `/v3/api-docs.yaml` のステータスコードと Content-Type が実際の挙動と一致している
 
 ```bash
-git add -A && git commit -m "springdoc で OpenAPI 定義を公開"
+git add -A && git commit -m "feat: springdoc で OpenAPI 定義を公開"
 ```
 
 次へ: [9. OpenAPI で他システムと連携する](09-integration.md)

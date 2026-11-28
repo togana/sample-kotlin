@@ -97,7 +97,7 @@ interface TodoRepository : JpaRepository<Todo, Long>
 - [ ] エンティティに data class を使わない理由を説明できる
 
 ```bash
-git add -A && git commit -m "Todo エンティティとリポジトリ"
+git add -A && git commit -m "feat: Todo エンティティとリポジトリを追加"
 ```
 
 次へ: [5. CRUD API を作る](05-api.md)

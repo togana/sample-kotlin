@@ -237,7 +237,7 @@ docker run --rm -v "$PWD:/local" openapitools/openapi-generator-cli:v7.28.0 gene
 - [ ] コードファーストとスキーマファーストのどちらで連携を進めるか、自分の状況に照らして考えた
 
 ```bash
-git add -A && git commit -m "OpenAPI 定義の書き出しとクライアント生成"
+git add -A && git commit -m "feat: OpenAPI 定義の書き出しとクライアント生成を追加"
 ```
 
 ## おつかれさまでした

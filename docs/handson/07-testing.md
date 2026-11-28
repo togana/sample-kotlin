@@ -150,7 +150,7 @@ mise run test
 - [ ] わざとコントローラーのステータスを変えて、テストが落ちることを確認した
 
 ```bash
-git add -A && git commit -m "API テストを追加"
+git add -A && git commit -m "test: Todo API のテストを追加"
 ```
 
 次へ: [8. OpenAPI 定義を出す（springdoc）](08-openapi.md)

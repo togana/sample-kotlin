@@ -124,7 +124,7 @@ curl -s -X POST localhost:8080/api/todos -H 'Content-Type: application/json' -d 
 - [ ] バリデーションエラーで 400 が返る
 
 ```bash
-git add -A && git commit -m "Problem Details でエラーレスポンスを統一"
+git add -A && git commit -m "feat: Problem Details でエラーレスポンスを統一"
 ```
 
 次へ: [7. Testcontainers でテストを書く](07-testing.md)

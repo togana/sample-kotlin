@@ -224,7 +224,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X DELETE localhost:8080/api/todos/1
 - [ ] 存在しない ID（`/api/todos/999`）を取得すると何が返るか確認した（500 になるはずです。次章で直します）
 
 ```bash
-git add -A && git commit -m "Todo の CRUD API"
+git add -A && git commit -m "feat: Todo の CRUD API を追加"
 ```
 
 次へ: [6. バリデーションとエラーレスポンス](06-error-handling.md)
