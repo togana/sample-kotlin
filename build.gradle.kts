@@ -4,6 +4,7 @@ plugins {
 	alias(libs.plugins.spring.boot)
 	alias(libs.plugins.spring.dependency.management)
 	alias(libs.plugins.kotlin.jpa)
+	alias(libs.plugins.openapi.generator)
 }
 
 group = "com.example"
@@ -51,8 +52,38 @@ kotlin {
 	compilerOptions {
 		freeCompilerArgs.addAll("-Xjsr305=strict", "-Xemit-jvm-type-annotations")
 	}
+	// 生成されたコードも、コンパイルの対象にする
+	sourceSets.main {
+		kotlin.srcDir(layout.buildDirectory.dir("generated/openapi/src/main/kotlin"))
+	}
 }
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+}
+
+openApiGenerate {
+	generatorName = "kotlin-spring"
+	inputSpec = layout.projectDirectory.file("openapi/openapi.yaml")
+	outputDir = layout.buildDirectory.dir("generated/openapi")
+	apiPackage = "com.example.todo.api"
+	modelPackage = "com.example.todo.api.model"
+	// インターフェースと DTO だけを生成する（build.gradle.kts や例外ハンドラなどは作らない）
+	globalProperties = mapOf("apis" to "", "models" to "")
+	configOptions = mapOf(
+		"useSpringBoot4" to "true",
+		"interfaceOnly" to "true",
+		"useTags" to "true",
+		"skipDefaultInterface" to "true",
+		"documentationProvider" to "none",
+		"annotationLibrary" to "none",
+	)
+	// ProblemDetail は生成せず、Spring の ProblemDetail を使う
+	schemaMappings = mapOf("ProblemDetail" to "org.springframework.http.ProblemDetail")
+	// date-time を、エンティティと同じ Instant にする
+	typeMappings = mapOf("DateTime" to "java.time.Instant")
+}
+
+tasks.compileKotlin {
+	dependsOn(tasks.openApiGenerate)
 }

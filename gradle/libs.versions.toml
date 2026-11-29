@@ -3,6 +3,7 @@ kotlin = "2.4.21"
 spring-boot = "4.2.0"
 spring-dependency-management = "1.1.7"
 springdoc = "3.2.1"
+openapi-generator = "7.28.0"
 
 [libraries]
 # バージョンは Spring Boot (dependency-management プラグイン) が決める
@@ -36,3 +37,4 @@ kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotl
 kotlin-jpa = { id = "org.jetbrains.kotlin.plugin.jpa", version.ref = "kotlin" }
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
 spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "spring-dependency-management" }
+openapi-generator = { id = "org.openapi.generator", version.ref = "openapi-generator" }
