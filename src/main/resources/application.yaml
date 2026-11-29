@@ -10,3 +10,5 @@ spring:
       lifecycle-management: start-and-stop # 既定。start-only にすると、アプリを止めても DB は動いたまま
       stop:
         command: stop                      # 既定。down にすると、コンテナも削除する
+springdoc:
+  default-produces-media-type: application/json
