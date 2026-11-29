@@ -78,6 +78,9 @@ openApiGenerate {
 		"skipDefaultInterface" to "true",
 		"documentationProvider" to "none",
 		"annotationLibrary" to "none",
+		// 7.24.0 で増えたオプション。指定しないと警告が出るので、以前と同じ生成結果（false）を明示する
+		"generateJsonIncludeAnnotations" to "false",
+		"generateJsonSetterNullsAnnotations" to "false",
 	)
 	// ProblemDetail は生成せず、Spring の ProblemDetail を使う
 	schemaMappings = mapOf("ProblemDetail" to "org.springframework.http.ProblemDetail")
