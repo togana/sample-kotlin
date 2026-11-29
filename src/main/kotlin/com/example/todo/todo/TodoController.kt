@@ -36,6 +36,7 @@ class TodoController(private val service: TodoService) {
     fun get(@PathVariable id: Long): TodoResponse = TodoResponse.from(service.findById(id))
 
     @Operation(operationId = "createTodo", summary = "Todo を作成する")
+    @BadRequestResponse
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(@Valid @RequestBody request: CreateTodoRequest): ResponseEntity<TodoResponse> {
@@ -46,6 +47,7 @@ class TodoController(private val service: TodoService) {
     }
 
     @Operation(operationId = "updateTodo", summary = "Todo を更新する")
+    @BadRequestResponse
     @NotFoundResponse
     @PutMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
@@ -72,3 +74,13 @@ class TodoController(private val service: TodoService) {
     content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemDetail::class))],
 )
 annotation class NotFoundResponse
+
+/** 400 のレスポンスを OpenAPI に載せるための合成アノテーション */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+@ApiResponse(
+    responseCode = "400",
+    description = "入力内容に誤りがある",
+    content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ValidationProblemDetail::class))],
+)
+annotation class BadRequestResponse
