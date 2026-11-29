@@ -130,11 +130,32 @@ async function main() {
 main();
 ```
 
+TypeScript を実行するために、[tsx](https://tsx.is/) を使います。tsx も mise でバージョンを固定しておきます。
+
+```bash
+mise use --pin npm:tsx@4
+```
+
+`mise.toml` の `[tools]` に `"npm:tsx" = "4.23.15"` のような行が追加されます。`npm:` を付けると、mise は npm のパッケージをツールとしてインストールします（Node.js は 9-2 で入れたものが使われます）。
+
 アプリを起動した状態で実行します。
 
 ```bash
-npx -y tsx@4 clients/example.ts
+tsx clients/example.ts
 ```
+
+> **`node clients/example.ts` ではダメなのか**
+> Node.js 26 は、TypeScript のファイルを直接実行できます。ただしそれは **型の部分を消すだけ**（type stripping）で、次の 2 つの理由から、生成したクライアントは動きません（実際に試した結果です）。
+>
+> | 問題 | エラー |
+> | --- | --- |
+> | `from "./typescript"` のような、フォルダや拡張子なしの import を ES モジュールが受け付けない | `ERR_UNSUPPORTED_DIR_IMPORT` |
+> | 生成されたコードが `constructor(private configuration: ...)` のような、型を消すだけでは JavaScript にならない書き方を使っている | `SyntaxError` |
+>
+> 1 つ目は、openapi-generator の `importFileExtension=.ts` オプションで import に拡張子を付ければ解決します。しかし 2 つ目は生成のオプションでは避けられず、Node.js 26 には変換まで行うフラグ（以前の `--experimental-transform-types`）もありません。
+> tsx は、内部で esbuild を使って TypeScript を JavaScript に **変換** してから実行するので、どちらの問題も起きません。
+>
+> 自分で書く TypeScript が「型を消すだけで JavaScript になる書き方」（`enum` やコンストラクタ引数の `private` を使わない）で、import に `.ts` を付けていれば、`node ファイル名.ts` で実行できます。
 
 ```text
 created: {
@@ -200,6 +221,7 @@ count: 1
 [tools]
 java = "temurin-25.0.5.1+2.0.LTS"
 node = "26.13.1"
+"npm:tsx" = "4.23.15"
 
 [env]
 # DB の接続情報（compose.yaml がここを参照する）

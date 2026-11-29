@@ -25,7 +25,7 @@ flowchart LR
 
 | 役割 | 技術 | 管理方法 |
 | --- | --- | --- |
-| ランタイム | Java 25 (Temurin) / Node.js 26 | mise |
+| ランタイム | Java 25 (Temurin) / Node.js 26 / tsx | mise |
 | 言語 | Kotlin 2.4 | Gradle プラグイン（Version Catalog） |
 | フレームワーク | Spring Boot 4.2 (Web MVC / Data JPA / Validation / Actuator) | Gradle |
 | ビルド | Gradle 9 | Gradle Wrapper |
