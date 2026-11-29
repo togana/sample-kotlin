@@ -19,3 +19,7 @@ run = "docker compose down"
 [tasks.dev]
 description = "アプリを起動する（DB は Spring Boot が起動・停止する）"
 run = "./gradlew bootRun"
+
+[tasks.test]
+description = "テストを実行する"
+run = "./gradlew test"
