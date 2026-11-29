@@ -112,7 +112,7 @@ class TodoControllerTest(
 - **`@AutoConfigureMockMvc` のパッケージ**: Spring Boot 4 で `org.springframework.boot.webmvc.test.autoconfigure` に移動しました。古い記事の import ではコンパイルできないので注意してください。
 - **コンストラクタで `@Autowired`**: JUnit 5 では、テストクラスのコンストラクタ引数に `@Autowired` を付けて注入できます。`lateinit var` を使わずに済みます。
 
-> 6-3 の演習をやった場合は、6-3 の最後にあるテスト（`バリデーションエラーではどのフィールドがダメだったかを返す`）も、このクラスに足してください。
+> 6-3 の演習をやった場合は、6-3 の最後にあるテスト（`バリデーションエラーでは errors にフィールドと理由が入る`）も、このクラスに足してください。
 
 ### 7-2. 実行する
 
