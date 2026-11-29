@@ -44,10 +44,12 @@ API を変えると Pull Request に定義の差分が出るので、「この�
 生成したクライアントを動かすために Node.js を使います。
 
 ```bash
-mise use --pin node@24
+mise use --pin node@26
 ```
 
-`mise.toml` の `[tools]` に `node = "24.22.1"` のように、その時点の 24 系の最新バージョンが追加されます。
+`mise.toml` の `[tools]` に `node = "26.13.1"` のように、その時点の 26 系の最新バージョンが追加されます。
+
+> Node.js は偶数のメジャーバージョンが LTS（長期サポート版）になります。26 系は 2026 年 10 月に LTS になったので、これから使うなら 26 がおすすめです。
 
 ### 9-3. TypeScript クライアントを生成する
 
@@ -197,7 +199,7 @@ count: 1
 ```toml
 [tools]
 java = "temurin-25.0.5.1+2.0.LTS"
-node = "24.22.1"
+node = "26.13.1"
 
 [env]
 # DB の接続情報（compose.yaml がここを参照する）
