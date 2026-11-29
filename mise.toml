@@ -1,6 +1,7 @@
 [tools]
 java = "temurin-25.0.5.1+2.0.LTS"
 node = "26.13.1"
+"npm:tsx" = "4.23.15"
 
 [env]
 # DB の接続情報（compose.yaml がここを参照する）
