@@ -33,8 +33,8 @@ flowchart LR
 | DB | PostgreSQL 18.7（ダイジェストで固定） | Docker Compose（Spring Boot の Docker Compose 連携で自動起動） / Testcontainers |
 | マイグレーション | Flyway | Gradle |
 | テスト | JUnit 5 + Testcontainers | Gradle |
-| API 定義 | springdoc-openapi (OpenAPI 3.1) | Gradle |
-| クライアント生成 | openapi-generator | Docker |
+| API 定義 | springdoc-openapi (OpenAPI 3.1)。10 章からは手で書いた `openapi.yaml` | Gradle |
+| コード生成 | openapi-generator（TypeScript クライアント / 10 章で kotlin-spring） | Docker / Gradle プラグイン |
 
 > バージョンは 2026-11 時点で手順を実際に通したものです。新しいバージョンを使う場合は、[Spring Initializr](https://start.spring.io) の既定値に合わせてください。
 
@@ -49,6 +49,7 @@ flowchart LR
 7. [Testcontainers でテストを書く](07-testing.md)
 8. [OpenAPI 定義を出す（springdoc）](08-openapi.md)
 9. [OpenAPI で他システムと連携する](09-integration.md)
+10. [スキーマファーストに切り替える（kotlin-spring）](10-schema-first.md)
 
 ## 前提
 
@@ -74,7 +75,7 @@ flowchart LR
 ├── settings.gradle.kts
 ├── gradlew / gradle/wrapper/  # Gradle Wrapper
 ├── gradle/libs.versions.toml  # バージョンと依存の一覧（Version Catalog）
-├── openapi/openapi.yaml       # 書き出した API 定義（コミットする）
+├── openapi/openapi.yaml       # API 定義（9 章で書き出し、10 章からは手で書く正の定義。コミットする）
 ├── clients/
 │   ├── example.ts             # 生成クライアントの利用例
 │   └── typescript/            # 生成されたクライアント（コミットしない）
@@ -82,20 +83,23 @@ flowchart LR
     ├── main/
     │   ├── kotlin/com/example/todo/
     │   │   ├── TodoApplication.kt
-    │   │   ├── OpenApiConfig.kt
+    │   │   ├── OpenApiConfig.kt         # 8 章で追加、10 章で削除
     │   │   └── todo/
     │   │       ├── Todo.kt
     │   │       ├── TodoRepository.kt
-    │   │       ├── TodoDtos.kt
+    │   │       ├── TodoDtos.kt          # 5 章で追加、10 章で削除（DTO は生成される）
     │   │       ├── TodoService.kt
-    │   │       ├── TodoController.kt
+    │   │       ├── TodoController.kt    # 10 章から、生成された TodosApi を実装する
     │   │       └── ApiExceptionHandler.kt
     │   └── resources/
     │       ├── application.yaml
+    │       ├── static/swagger-ui.html   # 10 章で追加
     │       └── db/migration/V1__create_todos.sql
     └── test/kotlin/com/example/todo/
         ├── TestcontainersConfiguration.kt
         ├── TestTodoApplication.kt
         ├── TodoApplicationTests.kt
         └── todo/TodoControllerTest.kt
+
+build/generated/openapi/          # 10 章：openapi.yaml から生成されるインターフェースと DTO（コミットしない）
 ```

@@ -179,6 +179,8 @@ count: 1
 
 ### 9-5. 定義とコードのずれを防ぐ
 
+> 10 章でスキーマファーストに切り替えると、定義から生成したインターフェースをコードが実装する形になるので、ずれはコンパイルの時点で見つかるようになります。ここで紹介するのは、コードファーストのままで続ける場合の対策です。
+
 `openapi.yaml` を手で書き出していると、コードを変えたのに更新し忘れる、ということが起きます。対策の例です。
 
 - **CI で差分を検知する**: CI でアプリを起動し、`mise run openapi:export` のあとに `git diff --exit-code openapi/openapi.yaml` を実行します。差分があれば CI を落とします。
@@ -205,7 +207,7 @@ count: 1
 2. 書き出した `openapi/openapi.yaml` を正として、そちらを先に編集する運用に切り替える
 3. openapi-generator の `kotlin-spring` ジェネレーター（Gradle プラグイン `org.openapi.generator`）で、コントローラーのインターフェースと DTO を生成し、`TodoController` はそれを実装する形にする
 
-3 に進む場合は、生成されるコードが Spring Boot 4 / Jackson 3 に対応しているか、[kotlin-spring ジェネレーターのドキュメント](https://openapi-generator.tech/docs/generators/kotlin-spring) で確認してください。
+2 と 3 は、[10 章](10-schema-first.md) で実際に行います。kotlin-spring ジェネレーター（v7.28.0）の `useSpringBoot4` オプションで、このプロジェクト（Spring Boot 4.2、Jackson 3）に合うコードが生成できることを確かめています。
 
 ## 連携で使えるその他のツール
 
@@ -277,5 +279,6 @@ git add -A && git commit -m "feat: OpenAPI 定義の書き出しとクライア�
 - 一覧 API にページング（`?page=0&size=20`）を付ける（Spring Data の `Pageable`）
 - `completed` で絞り込む検索を追加する
 - 8-8 の演習のあとで：生成したクライアントで 400 の `errors` を読み、画面に表示する
-- スキーマファーストに切り替えて、`openapi.yaml` から `TodoController` のインターフェースを生成する
 - アプリ自体を Docker イメージにする（`./gradlew bootBuildImage`）
+
+次へ: [10. スキーマファーストに切り替える（kotlin-spring）](10-schema-first.md)
