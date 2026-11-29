@@ -201,6 +201,25 @@ kotlin {
 
 `generateJsonIncludeAnnotations` などの 2 つを書いていないと、`'generateJsonIncludeAnnotations' is not set. Defaulting to false ...` という警告も出ます。上の設定で明示しておけば出ません（明示しても、しなくても、生成されるコードは同じです）。
 
+> **`Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.`**
+> このプラグインを入れると、ビルドの最後にこの警告が出るようになります。詳しく見るには、次のように実行します。
+>
+> ```bash
+> ./gradlew help --warning-mode all -Dorg.gradle.deprecation.trace=true
+> ```
+>
+> ```text
+> The Configuration.setVisible(boolean) method has been deprecated. This is scheduled to be removed in Gradle 11.
+> ...
+> 	at org.openapitools.generator.gradle.plugin.OpenApiGeneratorPlugin.apply(OpenApiGeneratorPlugin.kt:69)
+> ```
+>
+> - **出どころ**：openapi-generator の Gradle プラグイン（7.28.0）が、自分用の設定（`generatorExtraClasspath`）を作るときに `setVisible(false)` を呼んでいます。このプラグインを入れる前（9 章まで）は、非推奨の警告は 0 件でした。
+> - **影響**：[Gradle 9 のアップグレードガイド](https://docs.gradle.org/9.9.2/userguide/upgrading_version_9.html#deprecate-visible-property) によると、`Configuration.visible` は Gradle 9.0.0 から **何の効果もなく**、Gradle 11.0.0 で削除されます。今のビルドや生成の結果には影響しません。
+> - **対応**：自分の `build.gradle.kts` では使っていないので、直すものはありません。Gradle Wrapper を 11 に上げるときに、プラグインがこの呼び出しを直したバージョンを出しているか、リリースノートを確かめてください（2026-11 時点では 7.28.0 が最新）。
+>
+> `org.gradle.warning.mode=none` で警告をすべて止めることもできますが、ほかの大事な警告まで見えなくなるので、おすすめしません。
+
 `build/generated/openapi/src/main/kotlin/` に、次の 6 ファイルができます。
 
 ```text
