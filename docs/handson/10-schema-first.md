@@ -140,6 +140,9 @@ openApiGenerate {
 		"skipDefaultInterface" to "true",
 		"documentationProvider" to "none",
 		"annotationLibrary" to "none",
+		// 7.24.0 で増えたオプション。指定しないと警告が出るので、以前と同じ生成結果（false）を明示する
+		"generateJsonIncludeAnnotations" to "false",
+		"generateJsonSetterNullsAnnotations" to "false",
 	)
 	// ProblemDetail は生成せず、Spring の ProblemDetail を使う
 	schemaMappings = mapOf("ProblemDetail" to "org.springframework.http.ProblemDetail")
@@ -176,6 +179,7 @@ kotlin {
 | `useTags` | `tags: [todos]` からインターフェース名を決める（`TodosApi`） |
 | `skipDefaultInterface` | インターフェースのメソッドに、仮の実装（501 を返すもの）を付けない。実装し忘れるとコンパイルエラーになる |
 | `documentationProvider` / `annotationLibrary` | springdoc や Swagger の注釈を付けない（定義はもう YAML が正なので不要） |
+| `generateJsonIncludeAnnotations` / `generateJsonSetterNullsAnnotations` | DTO に `@JsonInclude` や `@JsonSetter(nulls = ...)` を付けるかどうか。7.24.0 で増えたオプションで、指定しないと「is not set」という警告が生成のたびに出る。`false` は以前と同じ生成結果（付けない）で、JSON の扱いは Spring Boot の Jackson の設定に任せる |
 | `schemaMappings` | 定義の `ProblemDetail` を、生成せずに Spring の `org.springframework.http.ProblemDetail` として扱う。生成させると、`HashMap` を継承した使い道のないクラスができる |
 | `typeMappings` | `format: date-time` は既定では `OffsetDateTime` になる。エンティティに合わせて `Instant` にする |
 | `tasks.compileKotlin { dependsOn(...) }` | コンパイルの前に、必ず生成する |
@@ -187,6 +191,15 @@ kotlin {
 ```bash
 ./gradlew openApiGenerate
 ```
+
+次のようなメッセージが出ますが、どちらもお知らせなので対応は不要です。
+
+| メッセージ | 意味 |
+| --- | --- |
+| `OpenAPI 3.1 support is still in beta` | openapi-generator の OpenAPI 3.1 対応はベータ版、というお知らせ。この定義では問題なく生成できる |
+| `Worker isolation: classloader ...` | ジェネレーターを Gradle の中でどう動かすかの案内。メモリが足りなくなったときの設定が書かれている |
+
+`generateJsonIncludeAnnotations` などの 2 つを書いていないと、`'generateJsonIncludeAnnotations' is not set. Defaulting to false ...` という警告も出ます。上の設定で明示しておけば出ません（明示しても、しなくても、生成されるコードは同じです）。
 
 `build/generated/openapi/src/main/kotlin/` に、次の 6 ファイルができます。
 
