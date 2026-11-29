@@ -30,11 +30,12 @@ dependencies {
 	implementation(libs.spring.boot.starter.flyway)
 	implementation(libs.spring.boot.starter.validation)
 	implementation(libs.spring.boot.starter.webmvc)
-	implementation(libs.springdoc.openapi.starter.webmvc.ui)
 	implementation(libs.flyway.database.postgresql)
 	implementation(libs.kotlin.reflect)
 	implementation(libs.jackson.module.kotlin)
 	runtimeOnly(libs.postgresql)
+	runtimeOnly(libs.swagger.ui)
+	runtimeOnly(libs.webjars.locator.lite)
 	testImplementation(libs.spring.boot.starter.actuator.test)
 	testImplementation(libs.spring.boot.starter.data.jpa.test)
 	testImplementation(libs.spring.boot.starter.flyway.test)
@@ -86,4 +87,11 @@ openApiGenerate {
 
 tasks.compileKotlin {
 	dependsOn(tasks.openApiGenerate)
+}
+
+// Swagger UI で表示するために、openapi.yaml を static/ にコピーして jar に含める
+tasks.processResources {
+	from("openapi/openapi.yaml") {
+		into("static")
+	}
 }
