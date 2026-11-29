@@ -5,7 +5,7 @@ info:
   version: v1
 servers:
 - url: http://localhost:8080
-  description: Generated server url
+  description: ローカル開発
 tags:
 - name: todos
   description: Todo の操作
@@ -24,18 +24,18 @@ paths:
           type: integer
           format: int64
       responses:
-        "404":
-          description: Todo が存在しない
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/TodoResponse"
+        "404":
+          description: Todo が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     put:
       tags:
       - todos
@@ -55,6 +55,12 @@ paths:
               $ref: "#/components/schemas/UpdateTodoRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoResponse"
         "400":
           description: 入力内容に誤りがある
           content:
@@ -67,12 +73,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TodoResponse"
     delete:
       tags:
       - todos
@@ -86,14 +86,14 @@ paths:
           type: integer
           format: int64
       responses:
+        "204":
+          description: No Content
         "404":
           description: Todo が存在しない
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-        "204":
-          description: No Content
   /api/todos:
     get:
       tags:
@@ -121,18 +121,18 @@ paths:
               $ref: "#/components/schemas/CreateTodoRequest"
         required: true
       responses:
-        "400":
-          description: 入力内容に誤りがある
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ValidationProblemDetail"
         "201":
           description: Created
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/TodoResponse"
+        "400":
+          description: 入力内容に誤りがある
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetail"
 components:
   schemas:
     UpdateTodoRequest:
@@ -140,8 +140,9 @@ components:
       properties:
         title:
           type: string
+          description: タイトル。空白だけの文字列は不可
           maxLength: 100
-          minLength: 0
+          x-field-extra-annotation: "@get:jakarta.validation.constraints.NotBlank"
         completed:
           type: boolean
       required:
@@ -211,7 +212,8 @@ components:
       properties:
         title:
           type: string
+          description: タイトル。空白だけの文字列は不可
           maxLength: 100
-          minLength: 0
+          x-field-extra-annotation: "@get:jakarta.validation.constraints.NotBlank"
       required:
       - title
