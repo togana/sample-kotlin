@@ -372,9 +372,179 @@ Swagger UI の Example Value からも `properties` が消えます。
 
 注釈を変えたらテストも流しておきましょう（`mise run test`）。挙動が変わっていないことを確認できます。
 
+### 8-8. 演習：400（入力エラー）のレスポンスを定義に載せる（任意）
+
+POST と PUT は、入力に誤りがあると 400 を返します。ところが、今の定義には 400 が載っていません。
+6-3 でレスポンスに足した `errors` も含めて、400 のレスポンスを定義に載せます。
+
+> この演習は、6-3 を済ませている前提です（`FieldErrorDetail` を使います）。
+
+#### 400 のレスポンスの形
+
+POST と PUT が返す 400 には、2 種類あります。
+
+| 原因 | 例 | `errors` |
+| --- | --- | --- |
+| バリデーション違反（6-3） | `{"title":""}` | **ある** |
+| JSON の形が正しくない（6-2） | `{}` や壊れた JSON | **ない** |
+
+そこで、「`ProblemDetail` の項目に、省略できる `errors` を足したもの」を、新しいスキーマ `ValidationProblemDetail` として定義します。
+
+```mermaid
+classDiagram
+  class ProblemDetail {
+    type?
+    title?
+    status?
+    detail?
+    instance?
+  }
+  class ValidationProblemDetail {
+    errors? : FieldErrorDetail[]
+  }
+  class FieldErrorDetail {
+    field
+    message
+  }
+  ProblemDetail <|-- ValidationProblemDetail : allOf
+  ValidationProblemDetail --> FieldErrorDetail
+```
+
+#### 手順
+
+**1. スキーマ用のクラスを作る**
+
+`ApiExceptionHandler.kt` の `FieldErrorDetail` の下に、次のクラスを足します。`import io.swagger.v3.oas.annotations.media.Schema` も追加してください。
+
+```kotlin
+/**
+ * 400（入力エラー）のレスポンスの形。OpenAPI 定義に載せるためだけのクラスで、コードからは使わない。
+ * ProblemDetail の項目に、errors を足した形になる。
+ */
+@Schema(name = "ValidationProblemDetail", allOf = [ProblemDetail::class])
+data class ValidationProblemDetail(
+    @field:Schema(description = "バリデーションに違反したフィールドの一覧（JSON の形が正しくない場合などは含まれない）")
+    val errors: List<FieldErrorDetail>? = null,
+)
+```
+
+- **`allOf = [ProblemDetail::class]`**：OpenAPI の `allOf` で、「`ProblemDetail` の項目をすべて持ち、さらに `errors` も持つ」という意味になります。`type` や `title` などを書き写さずに済み、8-6 で直した `ProblemDetail` のスキーマもそのまま使われます。
+- **`List<FieldErrorDetail>? = null`**：`?`（null 許容）にしているので、定義では `errors` が **省略できる** 項目になります。JSON の形が正しくない 400 には `errors` がないので、実際の挙動と一致します。
+- **定義のためだけのクラス**：レスポンスは 6-3 のとおり `ProblemDetail` に `setProperty("errors", ...)` して作っているので、このクラスはコードからは使いません。そのことをコメントに書いておきます。
+
+**2. 400 用の合成アノテーションを作る**
+
+`TodoController.kt` の一番下、`NotFoundResponse` の下に足します。
+
+```kotlin
+/** 400 のレスポンスを OpenAPI に載せるための合成アノテーション */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+@ApiResponse(
+    responseCode = "400",
+    description = "入力内容に誤りがある",
+    content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ValidationProblemDetail::class))],
+)
+annotation class BadRequestResponse
+```
+
+8-5 の `@NotFoundResponse` と同じ作りで、スキーマが `ValidationProblemDetail` になっているところだけが違います。
+
+**3. create と update に付ける**
+
+```kotlin
+    @Operation(operationId = "createTodo", summary = "Todo を作成する")
+    @BadRequestResponse
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    fun create(...)
+
+    @Operation(operationId = "updateTodo", summary = "Todo を更新する")
+    @BadRequestResponse
+    @NotFoundResponse
+    @PutMapping("/{id}")
+    @ResponseStatus(HttpStatus.OK)
+    fun update(...)
+```
+
+`create` と `update` は、どちらも 8-5 で `@ResponseStatus` を明示しているので、`@BadRequestResponse` を足しても 201 / 200 が消えることはありません。
+
+#### 確かめる
+
+アプリを起動し直して、`/v3/api-docs.yaml` を見ます。
+
+| 操作 | レスポンス |
+| --- | --- |
+| `POST /api/todos` | 201 (`application/json`), **400** (`application/problem+json`) |
+| `PUT /api/todos/{id}` | 200 (`application/json`), **400** (`application/problem+json`), 404 (`application/problem+json`) |
+
+`components.schemas` に、次の 2 つが増えています。
+
+```yaml
+    FieldErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+      required:
+      - field
+      - message
+    ValidationProblemDetail:
+      allOf:
+      - $ref: "#/components/schemas/ProblemDetail"
+      - type: object
+        properties:
+          errors:
+            type: array
+            description: バリデーションに違反したフィールドの一覧（JSON の形が正しくない場合などは含まれない）
+            items:
+              $ref: "#/components/schemas/FieldErrorDetail"
+```
+
+Swagger UI でも、POST と PUT の 400 の Example Value に `errors` が表示されます。
+
+注釈を足しただけで挙動は変わらないので、`mise run test` も通るはずです。
+
+#### クライアントからの使い方（9 章のあとで）
+
+9 章で TypeScript のクライアントを生成すると、次の型ができます。
+
+```ts
+export interface ValidationProblemDetail {
+    type?: string;
+    title?: string;
+    status?: number;
+    detail?: string;
+    instance?: string;
+    errors?: Array<FieldErrorDetail>;
+}
+```
+
+生成されたクライアントは、400 などのエラーのときに `ResponseError` を投げます。レスポンスの本文をこの型として読むと、どのフィールドがダメだったかを画面に出せます。
+
+```ts
+import { Configuration, ResponseError, TodosApi, ValidationProblemDetailFromJSON } from "./typescript";
+
+const api = new TodosApi(new Configuration({ basePath: "http://localhost:8080" }));
+
+try {
+  await api.createTodo({ createTodoRequest: { title: "" } });
+} catch (e) {
+  if (e instanceof ResponseError && e.response.status === 400) {
+    const problem = ValidationProblemDetailFromJSON(await e.response.json());
+    for (const err of problem.errors ?? []) {
+      console.log(`${err.field}: ${err.message}`); // => title: must not be blank
+    }
+  }
+}
+```
+
+Node.js から呼んだので、メッセージは英語（`must not be blank`）になりました。6-3 で見たとおり、メッセージの言語はリクエストのヘッダ（`Accept-Language`）で変わります。
+
 ## 演習
 
-- POST と PUT に、400（バリデーションエラー）のレスポンスを `@ApiResponse` で追加してみましょう。
 - 本番環境で Swagger UI を公開したくない場合は、`springdoc.swagger-ui.enabled: false` や `springdoc.api-docs.enabled: false` をプロファイルごとに設定します。
 
 ## チェックポイント
@@ -382,6 +552,7 @@ Swagger UI の Example Value からも `properties` が消えます。
 - [ ] Swagger UI から Todo を作成できる
 - [ ] `/v3/api-docs.yaml` のステータスコードと Content-Type が実際の挙動と一致している
 - [ ] `ProblemDetail` のスキーマが実際のレスポンスの形（追加のフィールドはトップレベル）と一致している
+- [ ] （8-8 をやった場合）POST と PUT に 400 が載り、`ValidationProblemDetail` に `errors` がある
 
 ```bash
 git add -A && git commit -m "feat: springdoc で OpenAPI 定義を公開"
