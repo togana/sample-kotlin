@@ -113,15 +113,175 @@ curl -s -X POST localhost:8080/api/todos -H 'Content-Type: application/json' -d 
 > `{}` は `title: String`（null 非許容）を作れず、JSON を Kotlin のオブジェクトに変換する段階で失敗したケースです（`HttpMessageNotReadableException`）。
 > Kotlin の null 安全性が入力チェックの一部を担っていることがわかります。
 
-## 演習
+### 6-3. 演習：どのフィールドがなぜダメだったかを返す（任意）
 
-- バリデーションエラーのとき、どのフィールドがなぜダメだったのかをレスポンスに含めてみましょう。
-  `handleMethodArgumentNotValid` をオーバーライドし、`ex.bindingResult.fieldErrors` を `ProblemDetail.setProperty("errors", ...)` で追加します。
+今のバリデーションエラーは `"detail":"Invalid request content."` だけで、クライアントには **どのフィールドが、なぜダメだったのか** がわかりません。
+画面に「タイトルを入力してください」のようなエラーを出したいフロントエンドにとっては、情報が足りない状態です。
+
+ここでは、次のようなレスポンスを返すようにします。
+
+```json
+{
+  "detail": "入力内容に誤りがあります",
+  "status": 400,
+  "title": "Bad Request",
+  "errors": [
+    { "field": "title", "message": "空白は許可されていません" }
+  ]
+}
+```
+
+Problem Details（RFC 9457）は、決められたフィールド（`type` / `title` / `status` / `detail` / `instance`）のほかに、**独自のフィールドを自由に追加してよい** ことになっています。ここでは `errors` を追加します。
+
+#### 仕組み
+
+`@Valid` のチェックで違反があると、Spring は `MethodArgumentNotValidException` を投げます。
+6-1 で継承した `ResponseEntityExceptionHandler` は、この例外を `handleMethodArgumentNotValid` というメソッドで Problem Details に変換しています。**このメソッドをオーバーライド（上書き）** すれば、レスポンスの中身を変えられます。
+
+違反の内容は、例外の `bindingResult.fieldErrors` に入っています。
+
+| プロパティ | 中身の例 |
+| --- | --- |
+| `field` | `"title"`（違反したフィールド名） |
+| `defaultMessage` | `"空白は許可されていません"`（`@NotBlank` などが用意しているメッセージ） |
+| `rejectedValue` | `""`（送られてきた値） |
+
+#### 手順
+
+`ApiExceptionHandler.kt` を次のように書き換えます。
+
+```kotlin
+package com.example.todo.todo
+
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
+import org.springframework.http.ProblemDetail
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.context.request.WebRequest
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
+
+/** バリデーションエラー 1 件分 */
+data class FieldErrorDetail(
+    val field: String,
+    val message: String,
+)
+
+@RestControllerAdvice
+class ApiExceptionHandler : ResponseEntityExceptionHandler() {
+
+    @ExceptionHandler(TodoNotFoundException::class)
+    fun handleNotFound(e: TodoNotFoundException): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Todo ${e.id} が見つかりません").apply {
+            title = "Todo Not Found"
+        }
+
+    override fun handleMethodArgumentNotValid(
+        ex: MethodArgumentNotValidException,
+        headers: HttpHeaders,
+        status: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any>? {
+        val problem = ex.body.apply {
+            detail = "入力内容に誤りがあります"
+            setProperty(
+                "errors",
+                ex.bindingResult.fieldErrors.map {
+                    FieldErrorDetail(field = it.field, message = it.defaultMessage ?: "不正な値です")
+                },
+            )
+        }
+        return handleExceptionInternal(ex, problem, headers, status, request)
+    }
+}
+```
+
+コードのポイントです。
+
+- **`override fun handleMethodArgumentNotValid(...)`**：親クラスのメソッドを上書きしています。引数と戻り値の型は親クラスと同じにする必要があります。Java の `ResponseEntity<Object>` は、Kotlin では `ResponseEntity<Any>` と書きます。戻り値の `?` は「null を返してもよい」という意味で、親クラスがそう宣言しているので合わせています。
+- **`ex.body`**：Spring がすでに作っている `ProblemDetail`（`status: 400`、`title: "Bad Request"` などが入ったもの）です。一から作らず、これに手を加えています。
+- **`setProperty("errors", ...)`**：Problem Details に独自のフィールドを追加します。値はリストでもオブジェクトでもよく、Jackson が JSON に変換します。
+- **`FieldErrorDetail`**：`Map` でも書けますが、data class にしておくと形がはっきりし、8 章の OpenAPI 定義にも載せやすくなります。
+- **`it.defaultMessage ?: "不正な値です"`**：`defaultMessage` は Java 側で `null` になりうる（`String?`）ので、エルビス演算子でデフォルトの文言を用意しています。
+- **`handleExceptionInternal(...)`**：親クラスが用意している、レスポンスを組み立てるメソッドです。ヘッダや Content-Type（`application/problem+json`）の設定を任せられます。
+
+#### 確かめる
+
+アプリを起動し直して、試します。
+
+```bash
+# title が空
+curl -s -X POST localhost:8080/api/todos -H 'Content-Type: application/json' -d '{"title":""}'
+```
+
+```json
+{"detail":"入力内容に誤りがあります","status":400,"title":"Bad Request","errors":[{"field":"title","message":"空白は許可されていません"}]}
+```
+
+```bash
+# title が 101 文字
+curl -s -X POST localhost:8080/api/todos -H 'Content-Type: application/json' -d "{\"title\":\"$(printf 'a%.0s' {1..101})\"}"
+```
+
+```json
+{"detail":"入力内容に誤りがあります","status":400,"title":"Bad Request","errors":[{"field":"title","message":"0 から 100 の間のサイズにしてください"}]}
+```
+
+`{"title":"   "}`（スペースだけ）も `@NotBlank` に違反するので、同じエラーになります。PUT（更新）の `title` でも同じです。
+
+> **`{}`（`title` がない）は変わらない**
+> こちらは 6-2 で説明したとおり、JSON を Kotlin のオブジェクトに変換する段階で失敗するもの（`HttpMessageNotReadableException`）で、バリデーションの前に起きます。`"detail":"Failed to read request"` のままです。
+
+#### メッセージの言語について
+
+`"空白は許可されていません"` は、バリデーションのライブラリ（Hibernate Validator）が用意している日本語のメッセージです。言語は **リクエストの `Accept-Language` ヘッダ** で決まり、ヘッダがなければアプリを動かしている環境の言語になります。
+
+```bash
+curl -s -X POST localhost:8080/api/todos -H 'Accept-Language: en' -H 'Content-Type: application/json' -d '{"title":""}'
+```
+
+```json
+{"detail":"入力内容に誤りがあります","status":400,"title":"Bad Request","errors":[{"field":"title","message":"must not be blank"}]}
+```
+
+ブラウザはふつう `Accept-Language` を送るので、利用者の言語に合わせたメッセージになります。
+環境に関係なく決まった文言にしたい場合は、DTO の注釈にメッセージを書きます。
+
+```kotlin
+@field:NotBlank(message = "タイトルを入力してください")
+@field:Size(max = 100, message = "タイトルは 100 文字以内にしてください")
+val title: String,
+```
+
+#### テストを足す（7 章のあとで）
+
+7 章で `TodoControllerTest` を作ったら、次のテストを足しておくと、`errors` の形が変わったときに気づけます。
+
+```kotlin
+@Test
+fun `バリデーションエラーではどのフィールドがダメだったかを返す`() {
+    mockMvc.post("/api/todos") {
+        contentType = MediaType.APPLICATION_JSON
+        content = """{"title": ""}"""
+    }.andExpect {
+        status { isBadRequest() }
+        jsonPath("$.errors.length()") { value(1) }
+        jsonPath("$.errors[0].field") { value("title") }
+        jsonPath("$.errors[0].message") { isNotEmpty() }
+    }
+}
+```
+
+`message` は言語によって変わるので、文言そのものではなく「空でないこと」だけを確かめています。
 
 ## チェックポイント
 
 - [ ] 存在しない ID で 404 と `application/problem+json` が返る
 - [ ] バリデーションエラーで 400 が返る
+- [ ] （6-3 をやった場合）バリデーションエラーのレスポンスに `errors` が入り、`field` と `message` がわかる
 
 ```bash
 git add -A && git commit -m "feat: Problem Details でエラーレスポンスを統一"

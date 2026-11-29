@@ -252,6 +252,6 @@ git add -A && git commit -m "feat: OpenAPI 定義の書き出しとクライア�
 
 - 一覧 API にページング（`?page=0&size=20`）を付ける（Spring Data の `Pageable`）
 - `completed` で絞り込む検索を追加する
-- 6 章の演習：バリデーションエラーにフィールドごとの理由を含める
+- 6-3 の演習を応用：`errors` を OpenAPI 定義に載せる（`@ApiResponse` で 400 のスキーマを書く）
 - スキーマファーストに切り替えて、`openapi.yaml` から `TodoController` のインターフェースを生成する
 - アプリ自体を Docker イメージにする（`./gradlew bootBuildImage`）
