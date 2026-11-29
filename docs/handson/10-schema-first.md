@@ -232,8 +232,16 @@ data class CreateTodoRequest(
 )
 ```
 
-> **エディタで赤くなるとき**
-> 生成されたコードは `build/` の下にあるので、`./gradlew openApiGenerate`（または `./gradlew build`）を一度実行してから、エディタで Gradle プロジェクトを読み込み直してください。
+> **エディタで赤くなるとき（`Unresolved reference 'api'` など）**
+> 生成されたコードは `build/` の下にあり、10-2 で `build.gradle.kts` に「生成先もソースに含める」設定を足しました。エディタがこの変更をまだ読み込んでいないと、`com.example.todo.api` が見つからず、そこから芋づる式に `TodosApi` や `CreateTodoRequest` などのエラーがたくさん出ます。
+> ターミナルの `./gradlew` は毎回 `build.gradle.kts` を読むので、エディタが赤くてもビルドやテストは正しく動きます。
+>
+> 1. `./gradlew openApiGenerate`（または `./gradlew build`）を一度実行して、コードを生成しておく
+> 2. エディタで、Gradle プロジェクトを読み込み直す
+>    - **VS Code（Kotlin by JetBrains）**：コマンドパレット（⌘ + Shift + P）で **「Reload Workspace」** を実行する。直らなければ「Restart Language Server」、それでもだめなら「Clear Caches and Restart Language Server」
+>    - **IntelliJ IDEA**：Gradle ツールウィンドウの「Reload All Gradle Projects」（象のアイコン）を押す
+>
+> `build.gradle.kts` でソースの場所や依存を変えたときは、いつもこの読み込み直しが必要です。
 
 ### 10-3. 手書きの DTO を、生成された DTO に置き換える
 
