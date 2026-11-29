@@ -126,6 +126,19 @@ springdoc:
   default-produces-media-type: application/json
 ```
 
+> **`springdoc:` は行頭から書く**
+> `springdoc:` は、`spring:` と同じ **トップレベル** に置きます。`spring:` の下（2 文字下げ）に入れると、`spring.springdoc.default-produces-media-type` という存在しない設定として **エラーも出ずに無視され**、Content-Type が `*/*` のままになります。
+>
+> ```yaml
+> spring:
+>   application:
+>     name: todo
+>   # ...
+>
+> springdoc:                       # ← spring: と同じ位置（行頭）
+>   default-produces-media-type: application/json
+> ```
+
 ### 8-5. コントローラーに注釈を足す
 
 `TodoController.kt` を次のように書き換えます。
@@ -215,7 +228,135 @@ annotation class NotFoundResponse
 - **`@NotFoundResponse`**: 404 を返しうる 3 つのメソッドに付ける合成アノテーションです。同じ `@ApiResponse` を何度も書かないために、Kotlin の `annotation class` にまとめています。
 - **get / update の `@ResponseStatus(HttpStatus.OK)`**: これは springdoc の癖への対処です。`@ApiResponse` を明示すると、springdoc は自動生成の 200 を出さなくなります。`@ResponseStatus` で 200 を明示すると、両方が出力されます。外すとどうなるか、試してみてください。
 
-### 8-6. 確認する
+### 8-6. ProblemDetail のスキーマを実際の形に直す
+
+8-5 のあとで Swagger UI の 404 のところを開き、**Example Value** を見てください。次のように表示されます。
+
+```json
+{
+  "type": "https://example.com/",
+  "title": "string",
+  "status": 0,
+  "detail": "string",
+  "instance": "https://example.com/",
+  "properties": {
+    "additionalProp1": "string"
+  }
+}
+```
+
+実際のレスポンスと比べると、形が違います。
+
+```bash
+curl -s localhost:8080/api/todos/999
+```
+
+```json
+{"detail":"Todo 999 が見つかりません","status":404,"title":"Todo Not Found"}
+```
+
+| | `properties` | 追加のフィールド（6-3 の `errors` など） |
+| --- | --- | --- |
+| 定義（Swagger UI） | `"properties": { ... }` という入れ子がある | `properties` の中に入る |
+| 実際のレスポンス | **出てこない** | **トップレベル** に並ぶ |
+
+#### 原因：springdoc は Jackson の mixin を知らない
+
+Spring は `ProblemDetail` を JSON にするとき、次の **Jackson の mixin** を使っています（Spring 本体の `ProblemDetailJacksonMixin`）。
+
+```java
+@JsonInclude(NON_EMPTY)                 // 値のないフィールド（type、instance など）は出力しない
+public interface ProblemDetailJacksonMixin {
+    @JsonAnyGetter                      // properties の中身を、トップレベルに展開して出力する
+    Map<String, Object> getProperties();
+}
+```
+
+一方 springdoc は、この mixin を知らずに `ProblemDetail` クラスの `getProperties()` だけを見るので、`properties` というふつうのフィールドがあると考えてしまいます。
+**コードファースト（コードから定義を作る）方式では、こうした「シリアライズのときだけ起きる変換」が定義に反映されない** ことがある、という例です。
+
+この定義のまま 9 章でクライアントを生成すると、クライアント側は `errors` を `problem.properties.errors` で読もうとしますが、実際には `problem.errors` にあるので読めません。
+
+#### 直し方：OpenApiCustomizer でスキーマを書き換える
+
+springdoc には、生成した定義を最後に書き換える `OpenApiCustomizer` という仕組みがあります。
+`OpenApiConfig.kt` を次のように変えます。
+
+```kotlin
+package com.example.todo
+
+import io.swagger.v3.oas.annotations.OpenAPIDefinition
+import io.swagger.v3.oas.annotations.info.Info
+import org.springdoc.core.customizers.OpenApiCustomizer
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+@Configuration
+@OpenAPIDefinition(
+    info = Info(title = "Todo API", version = "v1", description = "ハンズオン用の Todo API"),
+)
+class OpenApiConfig {
+
+    /**
+     * ProblemDetail のスキーマを、実際の JSON の形に合わせる。
+     *
+     * Spring は ProblemDetail の properties の中身をトップレベルに展開して出力する（Jackson の @JsonAnyGetter）。
+     * springdoc はそれを知らずに properties という入れ子のフィールドとして書いてしまうので、
+     * properties を消して「ほかのフィールドも並びうる」（additionalProperties）と書き直す。
+     */
+    @Bean
+    fun problemDetailSchemaCustomizer() = OpenApiCustomizer { openApi ->
+        openApi.components?.schemas?.get("ProblemDetail")?.let { schema ->
+            schema.properties?.remove("properties")
+            schema.additionalProperties = true
+        }
+    }
+}
+```
+
+- **`OpenApiCustomizer`**：springdoc が定義を作り終わったあとに呼ばれる関数です。`@Bean` で登録すると、springdoc が自動で使います。
+- **`schema.properties?.remove("properties")`**：間違って入っている `properties` フィールドを消します。
+- **`schema.additionalProperties = true`**：「書かれていないフィールドも並んでよい」という意味です。Problem Details（RFC 9457）は独自のフィールドを足してよい決まりなので、仕様にも合っています。
+- `type` や `instance` は、もともと `required` に入っていない（省略可）ので、そのままで実際の形（値がなければ出力されない）と合います。
+
+アプリを再起動して `/v3/api-docs.yaml` を見ると、`ProblemDetail` は次のようになります。
+
+```yaml
+    ProblemDetail:
+      type: object
+      additionalProperties: true
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+```
+
+Swagger UI の Example Value からも `properties` が消えます。
+
+> 9 章で TypeScript のクライアントを生成すると、`ProblemDetail` は次の型になります。`[key: string]: any` によって、`problem.errors` のように追加のフィールドを読めます。
+>
+> ```ts
+> export interface ProblemDetail {
+>     [key: string]: any | any;
+>     type?: string;
+>     title?: string;
+>     status?: number;
+>     detail?: string;
+>     instance?: string;
+> }
+> ```
+
+### 8-7. 確認する
 
 アプリを再起動して、Swagger UI と `/v3/api-docs.yaml` を見直します。各操作のレスポンスが次のようになっていれば OK です。
 
@@ -226,6 +367,8 @@ annotation class NotFoundResponse
 | `GET /api/todos/{id}` | 200 (`application/json`), 404 (`application/problem+json`) |
 | `PUT /api/todos/{id}` | 200 (`application/json`), 404 (`application/problem+json`) |
 | `DELETE /api/todos/{id}` | 204, 404 (`application/problem+json`) |
+
+`components.schemas.ProblemDetail` に `properties` がなく、`additionalProperties: true` になっていることも確かめてください。
 
 注釈を変えたらテストも流しておきましょう（`mise run test`）。挙動が変わっていないことを確認できます。
 
@@ -238,6 +381,7 @@ annotation class NotFoundResponse
 
 - [ ] Swagger UI から Todo を作成できる
 - [ ] `/v3/api-docs.yaml` のステータスコードと Content-Type が実際の挙動と一致している
+- [ ] `ProblemDetail` のスキーマが実際のレスポンスの形（追加のフィールドはトップレベル）と一致している
 
 ```bash
 git add -A && git commit -m "feat: springdoc で OpenAPI 定義を公開"
