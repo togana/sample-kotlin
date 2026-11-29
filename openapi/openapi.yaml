@@ -1,0 +1,217 @@
+openapi: 3.1.0
+info:
+  title: Todo API
+  description: ハンズオン用の Todo API
+  version: v1
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+tags:
+- name: todos
+  description: Todo の操作
+paths:
+  /api/todos/{id}:
+    get:
+      tags:
+      - todos
+      summary: Todo を 1 件取得する
+      operationId: getTodo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: Todo が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoResponse"
+    put:
+      tags:
+      - todos
+      summary: Todo を更新する
+      operationId: updateTodo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTodoRequest"
+        required: true
+      responses:
+        "400":
+          description: 入力内容に誤りがある
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetail"
+        "404":
+          description: Todo が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoResponse"
+    delete:
+      tags:
+      - todos
+      summary: Todo を削除する
+      operationId: deleteTodo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: Todo が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "204":
+          description: No Content
+  /api/todos:
+    get:
+      tags:
+      - todos
+      summary: Todo 一覧を取得する
+      operationId: listTodos
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TodoResponse"
+    post:
+      tags:
+      - todos
+      summary: Todo を作成する
+      operationId: createTodo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTodoRequest"
+        required: true
+      responses:
+        "400":
+          description: 入力内容に誤りがある
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblemDetail"
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoResponse"
+components:
+  schemas:
+    UpdateTodoRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+          minLength: 0
+        completed:
+          type: boolean
+      required:
+      - completed
+      - title
+    FieldErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+      required:
+      - field
+      - message
+    ProblemDetail:
+      type: object
+      additionalProperties: true
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+    ValidationProblemDetail:
+      allOf:
+      - $ref: "#/components/schemas/ProblemDetail"
+      - type: object
+        properties:
+          errors:
+            type: array
+            description: バリデーションに違反したフィールドの一覧（JSON の形が正しくない場合などは含まれない）
+            items:
+              $ref: "#/components/schemas/FieldErrorDetail"
+    TodoResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        completed:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - completed
+      - createdAt
+      - id
+      - title
+      - updatedAt
+    CreateTodoRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - title

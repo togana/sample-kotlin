@@ -23,3 +23,7 @@ run = "./gradlew bootRun"
 [tasks.test]
 description = "テストを実行する"
 run = "./gradlew test"
+
+[tasks."openapi:export"]
+description = "起動中のアプリから OpenAPI 定義を書き出す"
+run = "mkdir -p openapi && curl -sf http://localhost:8080/v3/api-docs.yaml -o openapi/openapi.yaml"
